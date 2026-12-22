@@ -1,0 +1,41 @@
+# IndiaWaterSim — Hybrid All-India Daily Basin Simulator
+
+An interactive, browser-local daily hydrology simulator covering **511 Indian sub-basins** (`3,466,285 km²`, `328.5 km³` lumped reservoir storage, `175` outlets) using an HBV-light water balance, exact linear-reservoir reach routing, and monsoon rule-curve reservoirs running inside a Web Worker.
+
+- **Live Simulator (GitHub Pages):** https://sanh2o.github.io/india-water-sim/
+
+## Showcase Edition Scope
+
+To keep downloads lightweight on GitHub Pages, this public edition bundles the **5 showcase preset years** (`2019 Floods`, `2015 Drought`, `2018 Kerala`, `2023 Himalaya`, `1972 Deficit`), their exact prior-year warmup packs (`rain/*.bin`), and observed CWC discharge overlays (`obs/{2015,2018,2019}.bin`). The full 1951–2025 daily forcing archive can be rebuilt locally from open IMD and CAMELS-IND sources using `src_build/`.
+
+## Model & Calibration Summary
+
+- **Topology:** 242 Peninsular CAMELS-IND v2.2 gauges (nested via gauge-in-polygon routing with incremental areas) + 269 Priority-Flood D8 sub-basins delineated from a 4 km Copernicus GLO-90 grid.
+- **Forcing:** IMD Pune 0.25° daily gridded rainfall and 1° daily Tmax/Tmin with `-6.5 °C/km` elevation lapse correction for Himalayan snowpack.
+- **Calibration (Peninsular gauges, 2000 warmup, 2001–2014 fit, 2015–2020 held-out validation):**
+  - 202 calibrated / 39 reverted to attribute priors when validation degraded.
+  - Median calibration KGE: `0.058 → 0.484`.
+  - Median validation KGE: `-0.290 → 0.054` overall; **`0.358`** on unregulated gauges (`n = 74`), `-0.068` on regulated gauges (`n = 76`, reflecting unmodelled real dam release schedules and canal diversions).
+- **Exact Python/JS parity & mass balance:** verified against a Numba mirror (`max_diff = 1.81e-5 m³/s`); 2019 water-balance closure `3.38e-15` land / `7.58e-14` water.
+
+## Key Limitations
+
+- Research and educational tool only — **not** an operational flood-warning or engineering-design system.
+- IMD grids cover India only; transboundary headwaters (Tibet, Nepal, Bhutan, Pakistan) are not filled with CHIRPS/ERA5.
+- Reservoirs follow a stylized monsoon rule curve rather than actual release schedules or irrigation diversions.
+- Northern DEM sub-basins are uncalibrated (no CWC gauge series in CAMELS-IND north of 24.4°N).
+
+## Local Checks & Rebuild
+
+```bash
+node tests/test_core.js
+```
+
+To rebuild the full 1951–2025 packs from raw local datasets, set environment variables `IWS_CAMELS_ZIP`, `IWS_DEM_4KM_JSON`, `IWS_INDIA_SOI_GEOJSON`, and `IWS_HYDRODATA_DIR`, then run the scripts in `src_build/`.
+
+## Data Sources & Attribution
+
+- **CAMELS-IND v2.2:** Mangukiya et al. (CC BY 4.0; IMD rainfall, CWC / India-WRIS discharge)
+- **IMD Pune:** 0.25° daily gridded rainfall & 1° daily Tmax/Tmin
+- **Copernicus GLO-90:** elevation grid for Priority-Flood D8 delineation
+- **License:** MIT (simulator code and build scripts)

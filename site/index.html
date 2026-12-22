@@ -1,0 +1,1648 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>IndiaWaterSim — All-India Daily Basin Hydrology Simulator</title>
+<style>
+:root {
+  --bg: #f6f4ef;
+  --surface: #fbfaf6;
+  --surface-alt: #ece8de;
+  --masthead: #1b242c;
+  --ink: #1b242c;
+  --ink-2: #4a5660;
+  --muted: #6c7781;
+  --border: #d5cfc3;
+  --border-strong: #b6afa0;
+  --teal: #1a6b6d;
+  --teal-soft: #d7e8e7;
+  --blue: #245f8f;
+  --terracotta: #b84d33;
+  --terracotta-soft: #f2ddd6;
+  --ochre: #b07d22;
+  --sage: #3f6e4c;
+  --indigo: #445b7e;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --serif: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0; height: 100%;
+  background: var(--bg); color: var(--ink);
+  font-family: var(--sans); font-size: 13px; line-height: 1.4;
+  overflow: hidden;
+}
+.app {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  height: 100vh; width: 100vw;
+}
+/* Header */
+header.top {
+  background: var(--masthead); color: #f6f4ef;
+  padding: 8px 16px;
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  border-bottom: 1px solid #0e1419;
+}
+.brand { display: flex; align-items: baseline; gap: 8px; margin-right: 4px; }
+.brand h1 {
+  margin: 0; font-family: var(--serif); font-size: 17px; font-weight: 600;
+  letter-spacing: -0.01em; color: #f6f4ef;
+}
+.brand .sub {
+  font-size: 10.5px; color: #9eb0bd; letter-spacing: 0.04em; text-transform: uppercase;
+}
+.ctrl-group { display: flex; align-items: center; gap: 5px; }
+.ctrl-group label { font-size: 10.5px; color: #9eb0bd; text-transform: uppercase; letter-spacing: 0.04em; }
+select#yearSel {
+  background: #28343e; color: #f6f4ef; border: 1px solid #41515e;
+  border-radius: 5px; padding: 4px 7px; font-family: var(--mono); font-size: 12px;
+  cursor: pointer;
+}
+.presets { display: flex; gap: 4px; flex-wrap: wrap; }
+button.pill {
+  background: #28343e; color: #d9e1e7; border: 1px solid #41515e;
+  border-radius: 999px; padding: 3px 9px; font-size: 11px; cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+button.pill:hover { background: #344450; color: #fff; }
+button.pill.active { background: var(--teal); border-color: #3da0a3; color: #fff; font-weight: 600; }
+button.ghost-btn {
+  margin-left: auto;
+  background: transparent; color: #c9d4dc; border: 1px solid #41515e;
+  border-radius: 5px; padding: 4px 9px; font-size: 11px; cursor: pointer;
+}
+button.ghost-btn:hover { background: #28343e; color: #fff; }
+
+/* Sub-toolbar: layers + KPIs */
+.toolbar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 6px 16px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+.layers { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.layers .lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-right: 4px; }
+button.layer-btn {
+  background: var(--surface-alt); color: var(--ink-2);
+  border: 1px solid var(--border); border-radius: 5px;
+  padding: 3px 9px; font-size: 11.5px; cursor: pointer;
+}
+button.layer-btn:hover { border-color: var(--border-strong); color: var(--ink); }
+button.layer-btn.active {
+  background: var(--ink); color: #f6f4ef; border-color: var(--ink); font-weight: 600;
+}
+.kpis { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.kpi { display: flex; flex-direction: column; align-items: flex-end; min-width: 78px; }
+.kpi .k { font-size: 9.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.kpi .v { font-family: var(--mono); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); }
+.kpi .v.accent { color: var(--teal); }
+
+/* Main split workspace */
+.main {
+  display: grid; grid-template-columns: 1fr 400px;
+  min-height: 0; overflow: hidden;
+}
+.map-wrap {
+  position: relative; background: #e9e4d8; overflow: hidden; min-height: 0;
+}
+canvas#mapCanvas {
+  display: block; width: 100%; height: 100%; cursor: grab;
+}
+canvas#mapCanvas:active { cursor: grabbing; }
+
+.map-overlay-tl {
+  position: absolute; top: 10px; left: 10px; pointer-events: none;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.map-badge {
+  background: rgba(251, 250, 246, 0.92);
+  border: 1px solid var(--border); border-radius: 6px;
+  padding: 5px 9px; font-size: 11px; color: var(--ink-2);
+  box-shadow: 0 2px 6px rgba(27,36,44,0.06);
+  max-width: 290px;
+}
+.map-badge strong { color: var(--ink); }
+.map-controls {
+  position: absolute; top: 10px; right: 10px;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.map-controls button {
+  width: 28px; height: 28px; border-radius: 5px;
+  background: rgba(251, 250, 246, 0.95); border: 1px solid var(--border);
+  color: var(--ink); font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.map-controls button:hover { background: #fff; border-color: var(--border-strong); }
+
+.legend-box {
+  position: absolute; bottom: 12px; left: 10px;
+  background: rgba(251, 250, 246, 0.94);
+  border: 1px solid var(--border); border-radius: 6px;
+  padding: 6px 10px; font-size: 10.5px; color: var(--ink-2);
+  min-width: 195px;
+}
+.legend-bar {
+  height: 9px; border-radius: 3px; margin: 4px 0 3px;
+  border: 1px solid rgba(27,36,44,0.12);
+}
+.legend-ticks {
+  display: flex; justify-content: space-between;
+  font-family: var(--mono); font-size: 10px; color: var(--ink);
+}
+.legend-note {
+  margin-top: 3px; font-size: 9.5px; color: var(--muted);
+  display: flex; gap: 10px; align-items: center;
+}
+.dot-camels { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--teal); margin-right: 3px; }
+.dot-dem { display: inline-block; width: 7px; height: 7px; border-radius: 50%; border: 1.5px dashed #6b5e4c; margin-right: 3px; }
+
+#tooltip {
+  position: absolute; pointer-events: none; display: none;
+  background: rgba(27, 36, 44, 0.95); color: #f6f4ef;
+  padding: 6px 9px; border-radius: 5px; font-size: 11px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.2); max-width: 250px; z-index: 20;
+}
+#tooltip .tt-name { font-weight: 600; font-size: 11.5px; }
+#tooltip .tt-meta { color: #a9b7c2; font-size: 10px; margin-bottom: 2px; }
+#tooltip .tt-val { font-family: var(--mono); font-size: 11px; }
+
+#loadingBar {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  background: rgba(27, 36, 44, 0.9); color: #f6f4ef;
+  padding: 10px 18px; border-radius: 8px; font-size: 12px; display: none; z-index: 30;
+}
+
+/* Right panel */
+aside.panel {
+  background: var(--surface); border-left: 1px solid var(--border);
+  overflow-y: auto; padding: 12px 14px;
+  display: flex; flex-direction: column; gap: 12px;
+}
+.card {
+  background: #fffefa; border: 1px solid var(--border);
+  border-radius: 7px; padding: 10px 11px;
+}
+.card-hdr {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  margin-bottom: 6px;
+}
+.card-hdr h2 {
+  margin: 0; font-family: var(--serif); font-size: 15px; font-weight: 600; color: var(--ink);
+}
+.src-tag {
+  font-size: 9.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;
+  padding: 2px 6px; border-radius: 4px; white-space: nowrap;
+}
+.src-tag.camels { background: var(--teal-soft); color: var(--teal); }
+.src-tag.dem { background: var(--surface-alt); color: var(--ink-2); }
+.basin-sub { font-size: 11px; color: var(--muted); margin-bottom: 7px; }
+.metrics-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+}
+.mbox {
+  background: var(--surface-alt); border-radius: 5px; padding: 5px 6px;
+}
+.mbox .mk { font-size: 9.5px; color: var(--muted); text-transform: uppercase; }
+.mbox .mv { font-family: var(--mono); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.skill-row {
+  display: flex; gap: 6px; flex-wrap: wrap; margin-top: 7px; align-items: center;
+}
+.skill-pill {
+  font-family: var(--mono); font-size: 10.5px; padding: 2px 6px;
+  border-radius: 4px; background: var(--surface-alt); color: var(--ink);
+  border: 1px solid var(--border);
+}
+.skill-pill.good { background: #dcebe0; border-color: #9ec5a8; color: #265434; }
+.skill-pill.warn { background: #f2e8cf; border-color: #d6be86; color: #6e4e10; }
+.skill-pill.bad { background: var(--terracotta-soft); border-color: #dfb0a2; color: #7e2e1b; }
+
+.chart-head {
+  display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;
+}
+.chart-head h3 { margin: 0; font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-2); }
+.chart-legend { display: flex; gap: 8px; font-size: 10px; color: var(--muted); flex-wrap: wrap; }
+.chart-legend span { display: inline-flex; align-items: center; gap: 3px; }
+.sw { display: inline-block; width: 10px; height: 2.5px; }
+.sw.sim { background: var(--teal); }
+.sw.base { background: #8e98a1; border-top: 1px dashed #8e98a1; height: 0; }
+.sw.obs { background: var(--terracotta); }
+svg#hydroSvg { width: 100%; height: 185px; display: block; cursor: crosshair; }
+
+.toggle-row {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 11.5px; padding-bottom: 7px; margin-bottom: 7px;
+  border-bottom: 1px solid var(--border);
+}
+.slider-row { margin-bottom: 8px; }
+.slider-row:last-child { margin-bottom: 0; }
+.slider-lbl {
+  display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 2px;
+}
+.slider-lbl .sv { font-family: var(--mono); font-weight: 600; color: var(--teal); }
+input[type=range] {
+  width: 100%; accent-color: var(--teal); cursor: pointer; height: 16px; margin: 0;
+}
+.btn-row { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+button.small-btn {
+  background: var(--surface-alt); border: 1px solid var(--border-strong);
+  color: var(--ink); border-radius: 5px; padding: 3px 9px; font-size: 11px; cursor: pointer;
+}
+button.small-btn:hover { background: #e3ded1; }
+.attr-list {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px;
+  font-size: 10.5px; color: var(--ink-2);
+}
+.attr-list div { display: flex; justify-content: space-between; border-bottom: 1px dotted #e3ded3; padding: 2px 0; }
+.attr-list span.av { font-family: var(--mono); color: var(--ink); }
+.disclaimer-note {
+  font-size: 10px; color: var(--muted); line-height: 1.35;
+}
+
+/* Playback bar */
+footer.playbar {
+  background: var(--surface); border-top: 1px solid var(--border);
+  padding: 7px 16px; display: flex; align-items: center; gap: 12px;
+}
+button#playBtn {
+  background: var(--masthead); color: #f6f4ef; border: none;
+  border-radius: 5px; padding: 5px 13px; font-size: 12px; font-weight: 600;
+  cursor: pointer; min-width: 72px;
+}
+button#playBtn:hover { background: #2c3a46; }
+select#speedSel {
+  background: var(--surface-alt); border: 1px solid var(--border);
+  border-radius: 5px; padding: 4px 6px; font-family: var(--mono); font-size: 11.5px;
+}
+.date-readout {
+  font-family: var(--mono); font-size: 12.5px; font-weight: 600;
+  min-width: 104px; color: var(--ink); font-variant-numeric: tabular-nums;
+}
+.scrub-wrap {
+  position: relative; flex: 1; display: flex; flex-direction: column;
+}
+.jjas-band {
+  position: absolute; top: 7px; height: 6px; border-radius: 3px;
+  background: rgba(26, 107, 109, 0.28); pointer-events: none;
+  left: 41.4%; width: 33.4%;
+}
+input#dayScrub { width: 100%; position: relative; z-index: 2; background: transparent; }
+.scrub-months {
+  display: flex; justify-content: space-between;
+  font-size: 9.5px; color: var(--muted); margin-top: 1px; padding: 0 2px;
+}
+.run-stat {
+  font-family: var(--mono); font-size: 10.5px; color: var(--muted); min-width: 90px; text-align: right;
+}
+
+/* Modal */
+.modal-bg {
+  position: fixed; inset: 0; background: rgba(27,36,44,0.52);
+  display: none; align-items: center; justify-content: center; z-index: 100; padding: 20px;
+}
+.modal-bg.open { display: flex; }
+.modal {
+  background: var(--surface); border: 1px solid var(--border-strong);
+  border-radius: 9px; max-width: 680px; width: 100%; max-height: 85vh;
+  overflow-y: auto; padding: 18px 22px; box-shadow: 0 12px 40px rgba(0,0,0,0.25);
+}
+.modal h2 { font-family: var(--serif); margin: 0 0 8px; font-size: 19px; }
+.modal h3 { font-size: 12.5px; margin: 14px 0 4px; color: var(--teal); text-transform: uppercase; letter-spacing: 0.04em; }
+.modal p, .modal li { font-size: 12px; color: var(--ink-2); line-height: 1.5; }
+.modal table { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-top: 6px; }
+.modal th, .modal td { text-align: left; padding: 5px 7px; border-bottom: 1px solid var(--border); }
+.modal th { background: var(--surface-alt); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; }
+
+@media (max-width: 960px) {
+  .main { grid-template-columns: 1fr; grid-template-rows: 52vh 1fr; }
+  aside.panel { border-left: none; border-top: 1px solid var(--border); }
+}
+</style>
+
+</head>
+<body>
+<div class="app" id="app">
+  <header class="top">
+    <div class="brand">
+      <h1>IndiaWaterSim</h1>
+      <span class="sub">Hybrid All-India Daily Basin Model</span>
+    </div>
+    <div class="ctrl-group">
+      <label for="yearSel">Year</label>
+      <select id="yearSel"></select>
+    </div>
+    <div class="presets" id="presets"></div>
+    <button class="ghost-btn" id="aboutBtn">Data &amp; Limitations</button>
+  </header>
+
+  <div class="toolbar">
+    <div class="layers" id="layerBtns">
+      <span class="lbl">Layer</span>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><span class="k">All-India Outflow</span><span class="v accent" id="kpiOut">—</span></div>
+      <div class="kpi"><span class="k">Mean Soil Moisture</span><span class="v" id="kpiSM">—</span></div>
+      <div class="kpi"><span class="k">Reservoir Fill</span><span class="v" id="kpiRes">—</span></div>
+      <div class="kpi"><span class="k">Snowpack Mean</span><span class="v" id="kpiSnow">—</span></div>
+      <div class="kpi"><span class="k">Median Val KGE</span><span class="v" id="kpiKGE">—</span></div>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="map-wrap" id="mapWrap">
+      <canvas id="mapCanvas"></canvas>
+      <div class="map-overlay-tl">
+        <div class="map-badge" id="networkBadge">Loading basin network…</div>
+      </div>
+      <div class="map-controls">
+        <button id="zoomInBtn" title="Zoom in">+</button>
+        <button id="zoomOutBtn" title="Zoom out">−</button>
+        <button id="resetViewBtn" title="Reset view">⌖</button>
+      </div>
+      <div class="legend-box">
+        <div id="legendTitle" style="font-weight:600;color:var(--ink);">Discharge (m³/s)</div>
+        <div class="legend-bar" id="legendBar"></div>
+        <div class="legend-ticks" id="legendTicks"></div>
+        <div class="legend-note">
+          <span><i class="dot-camels"></i>CAMELS-IND gauge</span>
+          <span><i class="dot-dem"></i>DEM prior</span>
+        </div>
+      </div>
+      <div id="tooltip"></div>
+      <div id="loadingBar">Loading forcing &amp; running HBV…</div>
+    </div>
+
+    <aside class="panel">
+      <div class="card" id="basinCard">
+        <div class="card-hdr">
+          <h2 id="bName">Select a basin</h2>
+          <span class="src-tag camels" id="bTag">—</span>
+        </div>
+        <div class="basin-sub" id="bSub">Click any sub-basin on the map to inspect daily hydrograph, attributes, and reservoir state.</div>
+        <div class="metrics-grid">
+          <div class="mbox"><div class="mk">Discharge</div><div class="mv" id="mQ">—</div></div>
+          <div class="mbox"><div class="mk">Rain Today</div><div class="mv" id="mRain">—</div></div>
+          <div class="mbox"><div class="mk">Soil Moist</div><div class="mv" id="mSM">—</div></div>
+          <div class="mbox"><div class="mk">Groundwater</div><div class="mv" id="mGW">—</div></div>
+          <div class="mbox"><div class="mk">Res. Fill</div><div class="mv" id="mRes">—</div></div>
+          <div class="mbox"><div class="mk">Snowpack</div><div class="mv" id="mSnow">—</div></div>
+        </div>
+        <div class="skill-row" id="skillRow"></div>
+      </div>
+
+      <div class="card">
+        <div class="chart-head">
+          <h3>Daily Hydrograph &amp; Rainfall</h3>
+          <div class="chart-legend">
+            <span><i class="sw sim"></i>Sim</span>
+            <span><i class="sw base"></i>Base</span>
+            <span><i class="sw obs"></i>CWC Obs</span>
+          </div>
+        </div>
+        <svg id="hydroSvg" viewBox="0 0 360 185" preserveAspectRatio="none"></svg>
+        <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:2px;">
+          <span id="chartSubL">Peak Q: —</span>
+          <span id="chartSubR">Obs available 1980–2020 (CAMELS-IND)</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hdr" style="margin-bottom:6px;">
+          <h3 style="margin:0;font-size:11.5px;text-transform:uppercase;letter-spacing:0.04em;color:var(--ink-2);">What-If Scenario Levers</h3>
+          <span id="scBadge" style="font-size:10px;color:var(--muted);">Baseline</span>
+        </div>
+        <div class="toggle-row">
+          <label for="calToggle"><strong>Calibrated HBV parameters</strong> (CAMELS-IND)</label>
+          <input type="checkbox" id="calToggle" checked>
+        </div>
+        <div class="slider-row">
+          <div class="slider-lbl"><span>Rain Multiplier</span><span class="sv" id="vRain">1.00×</span></div>
+          <input type="range" id="sRain" min="0.5" max="1.6" step="0.05" value="1">
+        </div>
+        <div class="slider-row">
+          <div class="slider-lbl"><span>Monsoon Onset Shift</span><span class="sv" id="vShift">0 d</span></div>
+          <input type="range" id="sShift" min="-30" max="45" step="5" value="0">
+        </div>
+        <div class="slider-row">
+          <div class="slider-lbl"><span>Additional Urbanisation</span><span class="sv" id="vUrban">+0%</span></div>
+          <input type="range" id="sUrban" min="0" max="0.5" step="0.02" value="0">
+        </div>
+        <div class="slider-row">
+          <div class="slider-lbl"><span>Dam Hold / Release Shift</span><span class="sv" id="vDam">0.00</span></div>
+          <input type="range" id="sDam" min="-0.6" max="0.6" step="0.05" value="0">
+        </div>
+        <div class="slider-row">
+          <div class="slider-lbl"><span>Groundwater Pumping</span><span class="sv" id="vPump">0.0 mm/d</span></div>
+          <input type="range" id="sPump" min="0" max="3.0" step="0.1" value="0">
+        </div>
+        <div class="btn-row">
+          <button class="small-btn" id="resetScBtn">Reset Levers</button>
+          <button class="small-btn" id="jumpPeakBtn">Jump to Peak Day</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hdr" style="margin-bottom:5px;">
+          <h3 style="margin:0;font-size:11.5px;text-transform:uppercase;letter-spacing:0.04em;color:var(--ink-2);">Basin Attributes</h3>
+          <span id="attrRoute" style="font-size:10px;color:var(--muted);"></span>
+        </div>
+        <div class="attr-list" id="attrList"></div>
+      </div>
+
+      <div class="disclaimer-note">
+        Research &amp; educational simulator only — <strong>not</strong> an operational flood-warning or engineering-design system. Always follow official CWC / IMD / NDMA advisories.
+      </div>
+    </aside>
+  </div>
+
+  <footer class="playbar">
+    <button id="playBtn">▶ Play</button>
+    <select id="speedSel" title="Playback speed">
+      <option value="1">1× (1 d/fr)</option>
+      <option value="4" selected>4× (4 d/fr)</option>
+      <option value="12">12× (12 d/fr)</option>
+    </select>
+    <span class="date-readout" id="dateReadout">2019-08-08</span>
+    <div class="scrub-wrap">
+      <div class="jjas-band" title="Southwest Monsoon (JJAS)"></div>
+      <input type="range" id="dayScrub" min="0" max="364" step="1" value="219">
+      <div class="scrub-months">
+        <span>Jan</span><span>Feb</span><span>Mar</span><span>Apr</span><span>May</span><span>Jun</span>
+        <span>Jul</span><span>Aug</span><span>Sep</span><span>Oct</span><span>Nov</span><span>Dec</span>
+      </div>
+    </div>
+    <span class="run-stat" id="runStat">—</span>
+  </footer>
+</div>
+
+<div class="modal-bg" id="aboutModal">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <h2>Data Provenance, Calibration &amp; Limitations</h2>
+      <button class="small-btn" id="closeModalBtn">Close</button>
+    </div>
+    <p><strong>IndiaWaterSim</strong> runs a daily HBV-light water balance, exact linear-reservoir reach routing, and rule-curve reservoir storage entirely in your browser (Web Worker). Built exclusively from local open-data assets to bypass HydroSHEDS Cloudflare 403 blocks.</p>
+    <table>
+      <tr><th>Component</th><th>Source &amp; Status</th></tr>
+      <tr><td>Peninsular sub-basins (242)</td><td><strong>Real topology &amp; gauges:</strong> CAMELS-IND v2.2 (CC BY 4.0) nested via gauge-in-polygon routing with incremental areas &amp; reservoir storage.</td></tr>
+      <tr><td>Northern / Himalayan / Ungauged</td><td><strong>Derived DEM topology:</strong> Priority-Flood D8 delineation on local Copernicus GLO-90 4 km grid (<code>IndiaGeoHarness</code>); regional lithology/soil priors &amp; curated major reservoirs (Bhakra, Tehri, Pong, Rihand, etc.).</td></tr>
+      <tr><td>Rainfall &amp; Temperature</td><td><strong>Real gauge grids:</strong> IMD Pune 0.25° daily rain (1951–2025) and 1° daily Tmax/Tmin with −6.5 °C/km elevation lapse-rate correction for Himalayan snowpack.</td></tr>
+      <tr><td>Observed Streamflow</td><td><strong>Real CWC records:</strong> CAMELS-IND daily discharge (1980–2020, m³/s) overlaid directly on Peninsular hydrographs.</td></tr>
+      <tr><td>HBV Parameters</td><td>Attribute-derived priors + optional upstream-first KGE calibration (2001–2014 fit, 2015–2020 held-out validation). Reverts to prior if validation degrades.</td></tr>
+    </table>
+    <h3>Key Limitations</h3>
+    <ul>
+      <li>IMD rain/temperature grids cover India only; transboundary headwaters (Tibet, Nepal, Bhutan, Pakistan) are not yet filled with CHIRPS/ERA5.</li>
+      <li>Reservoir operations use a generic monsoon rule curve (low end of May, full mid-October), not real dam release schedules or irrigation canal diversions.</li>
+      <li>Groundwater pumping is a uniform scenario lever rather than real CGWB district extraction.</li>
+      <li>Not calibrated on Northern DEM sub-basins (no CWC observed time series in CAMELS-IND north of 24.4°N).</li>
+      <li><strong>Public showcase edition:</strong> bundles 5 preset years (2023, 2019, 2018, 2015, 1972) plus prior-year warmups and 2015/2018/2019 CWC overlays to stay lightweight on GitHub Pages. Rebuild all 75 years (1951–2025) locally using <code>src_build/</code>.</li>
+    </ul>
+  </div>
+</div>
+<script src="india_water_data.js"></script>
+<script>
+/* IndiaWaterSim engine: per-sub-basin daily water balance, routing and reservoirs. No DOM.
+ *
+ * Land (per sub-basin, mm over the basin), HBV-light structure:
+ *   snow (degree-day) -> soil moisture SM (field capacity FC) -> actual ET from PET and SM/(LP*FC)
+ *   -> recharge = input * (SM/FC)^BETA -> upper zone UZ (quick flow K0 above UZL, interflow K1)
+ *   -> percolation PERC -> lower zone LZ (groundwater, baseflow K2) - pumping
+ * PET: Hargreaves from daily Tmax/Tmin and latitude.
+ * Routing: one linear reservoir per reach (Muskingum with X = 0), solved exactly over the day, so it is stable
+ *   for any reach length and conserves volume exactly. Basins are processed upstream first.
+ * Reservoirs: lumped per sub-basin (capacity from BasinATLAS reservoir volume, or GRanD), with a rule curve:
+ *   fill through the monsoon, draw down to a target by the end of May, environmental minimum, spill above capacity.
+ * All parameters are set from basin attributes (modelled, not calibrated).
+ */
+(function (root) {
+  'use strict';
+  const DAY = 86400;
+
+  // ---------------------------------------------------------------- parameters from attributes
+  // Lithology (GLiM classes as in BasinATLAS lit_cl_smj): permeability class -> percolation and baseflow recession.
+  // 1 su unconsolidated, 2 vb basic volcanic, 3 ss siliciclastic sed., 4 pb basic plutonic, 5 sm mixed sed.,
+  // 6 sc carbonate, 7 va acid volcanic, 8 mt metamorphic, 9 pa acid plutonic, 10 vi intermediate volcanic,
+  // 11 wb water, 12 py pyroclastic, 13 pi intermediate plutonic, 14 ev evaporites, 15 nd no data, 16 ig ice
+  const LITH = {   //   PERC mm/d, K2 1/d (baseflow recession), label
+    1: [3.0, 0.020, 'unconsolidated sediments'], 2: [1.2, 0.010, 'basic volcanics (e.g. Deccan basalt)'],
+    3: [2.0, 0.015, 'siliciclastic sediments'], 4: [0.6, 0.008, 'basic plutonics'], 5: [2.0, 0.015, 'mixed sediments'],
+    6: [4.0, 0.030, 'carbonates'], 7: [0.8, 0.008, 'acid volcanics'], 8: [0.5, 0.006, 'metamorphics'],
+    9: [0.6, 0.006, 'acid plutonics (e.g. granite)'], 10: [1.0, 0.008, 'intermediate volcanics'], 11: [0, 0.05, 'water'],
+    12: [1.5, 0.012, 'pyroclastics'], 13: [0.6, 0.006, 'intermediate plutonics'], 14: [1.0, 0.010, 'evaporites'],
+    15: [1.0, 0.010, 'no data'], 16: [0.2, 0.004, 'ice'],
+  };
+
+  function deriveParams(a, sc) {
+    // a: attributes of one basin {lith, karst, sand, clay, urban, crop, forest, slope, area, lat, elev, resv, cal?}
+    // sc: scenario levers (urbanisation shift, useCalibrated etc.)
+    const L = LITH[a.lith] || LITH[15];
+    const urban = Math.min(1, (a.urban || 0) + (sc.urban || 0));
+    const clay = (a.clay || 25) / 100, sand = (a.sand || 40) / 100;
+    let FC = Math.max(60, Math.min(400, 120 + 220 * clay + 80 * (a.forest || 0) - 120 * urban));   // mm
+    let LP = 0.7;
+    let BETA = 1.5 + 2.5 * clay + 2.0 * urban;                    // steeper: wetter soils shed more
+    const K0 = 0.3 + 0.3 * urban + 0.1 * Math.min(1, (a.slope || 2) / 10);
+    const UZL = Math.max(5, 30 - 25 * urban);
+    let K1 = 0.08 + 0.05 * Math.min(1, (a.slope || 2) / 10);
+    let PERC = L[0] * (1 + 0.5 * sand) * (1 + 1.5 * (a.karst || 0)) * (1 - 0.7 * urban);
+    let K2 = L[1] * (1 + (a.karst || 0));
+    let PETM = 1.0;
+    if (sc.useCalibrated !== false && a.cal && a.cal.length >= 6) {
+      FC = Math.max(40, Math.min(700, FC * a.cal[0]));
+      BETA = Math.max(0.5, Math.min(6.0, BETA * a.cal[1]));
+      LP = Math.max(0.3, Math.min(1.0, LP * a.cal[2]));
+      PERC = Math.max(0.05, Math.min(15.0, PERC * a.cal[3]));
+      K1 = Math.max(0.01, Math.min(0.75, K1 * a.cal[4]));
+      K2 = Math.max(0.001, Math.min(0.25, K2 * a.cal[5]));
+      if (a.cal.length >= 7) PETM = Math.max(0.6, Math.min(1.8, a.cal[6]));
+    }
+    return {
+      FC,
+      LP,
+      BETA,
+      K0,
+      UZL,
+      K1,
+      PERC,
+      K2,
+      PETM,
+      TT: 0.0, CFMAX: 4.0,                                      // degree-day snow (C, mm/C/day)
+    };
+  }
+
+  // ---------------------------------------------------------------- PET (Hargreaves)
+  function extraterrestrialMM(latDeg, doy) {   // Ra in mm/day of evaporation equivalent (FAO-56 eq. 21, /2.45)
+    const phi = latDeg * Math.PI / 180, dr = 1 + 0.033 * Math.cos(2 * Math.PI * doy / 365);
+    const d = 0.409 * Math.sin(2 * Math.PI * doy / 365 - 1.39);
+    const ws = Math.acos(Math.max(-1, Math.min(1, -Math.tan(phi) * Math.tan(d))));
+    const Ra = 24 * 60 / Math.PI * 0.0820 * dr * (ws * Math.sin(phi) * Math.sin(d) + Math.cos(phi) * Math.cos(d) * Math.sin(ws));
+    return Ra / 2.45;
+  }
+  function hargreaves(tmax, tmin, latDeg, doy) {
+    const tm = (tmax + tmin) / 2, dt = Math.max(0, tmax - tmin);
+    return Math.max(0, 0.0023 * extraterrestrialMM(latDeg, doy) * (tm + 17.8) * Math.sqrt(dt));
+  }
+
+  // ---------------------------------------------------------------- reservoir rule
+  // Target storage fraction by day of year: low (0.3) at the end of May, rising through the monsoon to 0.95 by
+  // mid-October, then drawn down. `sc.damHold` (0..1) shifts the targets up (hold more) or down (release more).
+  function ruleTarget(doy, sc) {
+    const pts = [[1, 0.70], [151, 0.30], [182, 0.35], [288, 0.95], [366, 0.70]];
+    let t = 0.5;
+    for (let i = 1; i < pts.length; i++) if (doy <= pts[i][0]) {
+      const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
+      t = y0 + (y1 - y0) * (doy - x0) / (x1 - x0); break;
+    }
+    return Math.max(0.05, Math.min(1, t + (sc.damHold || 0) * 0.3));
+  }
+
+  // ---------------------------------------------------------------- model
+  /* net: {n, down: Int32Array (index or -1), order: Int32Array (upstream first), area: Float32Array km2,
+   *       lat: Float32Array, reachK: Float32Array (days), resCap: Float32Array (m3), attrs: [ {...} ]}
+   */
+  function createModel(net, scenario) {
+    const sc = Object.assign({ rainMult: 1, rainShiftDays: 0, urban: 0, damHold: 0, pumpMM: 0, envMinFrac: 0.1 }, scenario || {});
+    const n = net.n;
+    const P = net.attrs.map(a => deriveParams(a, sc));
+    const st = {
+      snow: new Float64Array(n), SM: new Float64Array(n), UZ: new Float64Array(n), LZ: new Float64Array(n),
+      chan: new Float64Array(n), res: new Float64Array(n),          // m3 in channel store and reservoir
+      outflow: new Float64Array(n),                                 // m3/day leaving each basin (to downstream)
+    };
+    for (let i = 0; i < n; i++) { st.SM[i] = 0.5 * P[i].FC; st.LZ[i] = 50; st.res[i] = 0.5 * net.resCap[i]; }
+    // cumulative balance (mm over each basin for land; m3 for water bodies) for conservation checks
+    const bal = { P: new Float64Array(n), ET: new Float64Array(n), pump: new Float64Array(n),
+                  qLocal: new Float64Array(n), inflowUp: new Float64Array(n), out: new Float64Array(n) };
+    return { net, sc, P, st, bal };
+  }
+
+  function landStore(m, i) {   // mm currently held on the land of basin i
+    const s = m.st; return s.snow[i] + s.SM[i] + s.UZ[i] + s.LZ[i];
+  }
+
+  /* One day. rain: mm per basin (array-like), tmax/tmin: deg C per basin, doy: 1..366.
+   * Returns per-basin daily values written into `out` (optional): q m3/s at outlet, runoff mm, SM fraction. */
+  function step(m, rain, tmax, tmin, doy, out) {
+    const { net, sc, P, st, bal } = m, n = net.n;
+    const qLocal = new Float64Array(n);           // m3/day of local runoff entering basin i's channel
+    for (let i = 0; i < n; i++) {
+      const p = P[i];
+      let precip = Math.max(0, rain[i] * sc.rainMult);
+      const tx = tmax[i], tn = tmin[i], t = (tx + tn) / 2;
+      bal.P[i] += precip;
+      // snow
+      let liquid = precip;
+      if (t < p.TT) { st.snow[i] += precip; liquid = 0; }
+      const melt = Math.min(st.snow[i], Math.max(0, p.CFMAX * (t - p.TT)));
+      st.snow[i] -= melt; liquid += melt;
+      // soil
+      const fc = p.FC;
+      const frac = Math.min(1, st.SM[i] / fc);
+      let recharge = liquid * Math.pow(frac, p.BETA);
+      st.SM[i] += liquid - recharge;
+      if (st.SM[i] > fc) { recharge += st.SM[i] - fc; st.SM[i] = fc; }
+      const pet = hargreaves(tx, tn, net.lat[i], doy) * (p.PETM || 1);
+      const et = Math.min(st.SM[i], pet * Math.min(1, st.SM[i] / (p.LP * fc)));
+      st.SM[i] -= et; bal.ET[i] += et;
+      // upper and lower zones
+      st.UZ[i] += recharge;
+      const perc = Math.min(p.PERC, st.UZ[i]);
+      st.UZ[i] -= perc; st.LZ[i] += perc;
+      const q0 = p.K0 * Math.max(0, st.UZ[i] - p.UZL);
+      const q1 = p.K1 * (st.UZ[i] - q0);
+      st.UZ[i] -= q0 + q1;
+      const q2 = p.K2 * st.LZ[i];
+      st.LZ[i] -= q2;
+      const pump = Math.min(st.LZ[i], sc.pumpMM);                  // groundwater abstraction (mm/day)
+      st.LZ[i] -= pump; bal.pump[i] += pump;
+      const runoffMM = q0 + q1 + q2;
+      bal.qLocal[i] += runoffMM;
+      qLocal[i] = runoffMM * net.area[i] * 1000;                   // mm over km2 -> m3
+      if (out) { out.runoff[i] = runoffMM; out.smFrac[i] = st.SM[i] / fc; out.gw[i] = st.LZ[i]; if (out.snow) out.snow[i] = st.snow[i]; }
+    }
+    // routing, upstream first
+    const inflow = new Float64Array(n);
+    for (let k = 0; k < n; k++) {
+      const i = net.order[k];
+      const I = inflow[i] + qLocal[i];                             // m3 arriving today
+      bal.inflowUp[i] += inflow[i];
+      // linear-reservoir reach, exact over one day with constant inflow rate I (m3/day)
+      const K = Math.max(0.05, net.reachK[i]), e = Math.exp(-1 / K);
+      const S0 = st.chan[i], S1 = S0 * e + I * K * (1 - e);
+      let O = S0 + I - S1;                                         // m3 leaving the reach today
+      st.chan[i] = S1;
+      // reservoir at the basin outlet
+      const cap = net.resCap[i];
+      if (cap > 0) {
+        const R = st.res[i] + O;
+        const target = ruleTarget(doy, sc) * cap;
+        const envMin = sc.envMinFrac * O;
+        let release = Math.max(envMin, (R - target) / 10);          // move a tenth of the gap per day
+        release = Math.min(release, R);
+        let Rn = R - release;
+        if (Rn > cap) { release += Rn - cap; Rn = cap; }           // spill
+        st.res[i] = Rn; O = release;
+        if (out) out.resFrac[i] = Rn / cap;
+      } else if (out) out.resFrac[i] = -1;
+      st.outflow[i] = O; bal.out[i] += O;
+      const d = net.down[i];
+      if (d >= 0) inflow[d] += O;
+      if (out) out.q[i] = O / DAY;
+    }
+  }
+
+  /* Run a whole year. forcing: {days, rain: Float32Array(days*n) mm, tmax, tmin} (row = day).
+   * Returns daily series: q (m3/s), runoff (mm), smFrac, gw (mm), resFrac, snow (mm) per basin and day. */
+  function runYear(m, forcing, firstDoy) {
+    const n = m.net.n, D = forcing.days;
+    const shift = Math.round(m.sc.rainShiftDays || 0);
+    const res = { days: D, q: new Float32Array(D * n), runoff: new Float32Array(D * n), smFrac: new Float32Array(D * n),
+                  gw: new Float32Array(D * n), resFrac: new Float32Array(D * n), snow: new Float32Array(D * n) };
+    const out = { q: null, runoff: null, smFrac: null, gw: null, resFrac: null, snow: null };
+    const dry = new Float32Array(n);
+    for (let d = 0; d < D; d++) {
+      // Monsoon onset shift (positive = later): every day's rain moves `shift` days. Days with nothing shifted
+      // into them are dry, and rain shifted past the year's end is dropped, so no rain is ever invented.
+      const src = d - shift;
+      const r = (src < 0 || src >= D) ? dry : forcing.rain.subarray(src * n, src * n + n);
+      for (const k of Object.keys(out)) out[k] = res[k].subarray(d * n, d * n + n);
+      step(m, r, forcing.tmax.subarray(d * n, d * n + n), forcing.tmin.subarray(d * n, d * n + n), (firstDoy || 1) + d, out);
+    }
+    return res;
+  }
+
+  /* Run a warmup year (updates model state in-place without storing output arrays). */
+  function warmupYear(m, forcing, firstDoy) {
+    const n = m.net.n, D = forcing.days;
+    const shift = Math.round(m.sc.rainShiftDays || 0);
+    const dry = new Float32Array(n);
+    for (let d = 0; d < D; d++) {
+      const src = d - shift;
+      const r = (src < 0 || src >= D) ? dry : forcing.rain.subarray(src * n, src * n + n);
+      step(m, r, forcing.tmax.subarray(d * n, d * n + n), forcing.tmin.subarray(d * n, d * n + n), (firstDoy || 1) + d, null);
+    }
+  }
+
+  const api = { deriveParams, hargreaves, extraterrestrialMM, ruleTarget, createModel, step, runYear, warmupYear, landStore, LITH, DAY };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.IWS = api;
+})(typeof self !== 'undefined' ? self : this);
+
+</script>
+<script>
+/* IndiaWaterSim UI controller: canvas map, Web Worker runner, SVG hydrograph, what-if levers. */
+(function () {
+  'use strict';
+
+  const DATA = window.IWS_DATA;
+  if (!DATA) {
+    document.getElementById('networkBadge').textContent = 'Missing india_water_data.js';
+    return;
+  }
+
+  const N = DATA.net.n;
+  const META = DATA.meta;
+  const BASINS = DATA.basins;
+  const POLYS = DATA.polys;
+  const RIVERS = DATA.rivers;
+  const INDIA = DATA.india || [];
+  const STATES = DATA.states || [];
+
+  const netTyped = {
+    n: N,
+    down: Int32Array.from(DATA.net.down),
+    order: Int32Array.from(DATA.net.order),
+    area: Float32Array.from(DATA.net.area),
+    totalArea: Float32Array.from(DATA.net.totalArea),
+    lat: Float32Array.from(DATA.net.lat),
+    lon: Float32Array.from(DATA.net.lon),
+    reachK: Float32Array.from(DATA.net.reachK),
+    resCap: Float64Array.from(DATA.net.resCap),
+    obsIdx: Int32Array.from(DATA.net.obsIdx),
+    attrs: DATA.net.attrs,
+  };
+
+  // Precompute lon/lat bboxes for fast polygon hit-testing
+  const BBOX = POLYS.map(rings => {
+    let minx = 180, maxx = -180, miny = 90, maxy = -90;
+    for (const r of rings) for (const pt of r) {
+      if (pt[0] < minx) minx = pt[0]; if (pt[0] > maxx) maxx = pt[0];
+      if (pt[1] < miny) miny = pt[1]; if (pt[1] > maxy) maxy = pt[1];
+    }
+    return [minx, miny, maxx, maxy];
+  });
+
+  // Layers
+  const LAYERS = [
+    { id: 'q', label: 'Discharge', title: 'Outlet Discharge (m³/s, log)', ticks: ['0', '10', '200', '2k', '20k+'],
+      grad: 'linear-gradient(90deg, #ede9df, #b9d7dc, #4c96ab, #1c5f86, #0e2e52)' },
+    { id: 'rain', label: 'Rainfall', title: 'Daily Basin Rain (mm/d)', ticks: ['0', '5', '15', '40', '80+'],
+      grad: 'linear-gradient(90deg, #f0ece3, #b5d8c8, #3d988c, #1f5c7e, #242f68)' },
+    { id: 'sm', label: 'Soil Moisture', title: 'Soil Moisture (% of FC)', ticks: ['0%', '25%', '50%', '75%', '100%'],
+      grad: 'linear-gradient(90deg, #c97f50, #dfbe78, #b9c98c, #4f8c66, #1f5a55)' },
+    { id: 'gw', label: 'Groundwater', title: 'Lower-Zone Storage (mm)', ticks: ['0', '40', '100', '200', '350+'],
+      grad: 'linear-gradient(90deg, #eee5d4, #c5d1c0, #6f9cb1, #2e678c, #163656)' },
+    { id: 'res', label: 'Reservoir Fill', title: 'Sub-basin Reservoir Fill (%)', ticks: ['0%', '25%', '50%', '75%', '100%'],
+      grad: 'linear-gradient(90deg, #b84d33, #d89b45, #d9d08e, #549691, #194d6f)' },
+    { id: 'snow', label: 'Snowpack', title: 'Snow Water Equivalent (mm)', ticks: ['0', '20', '100', '300', '600+'],
+      grad: 'linear-gradient(90deg, #ede9df, #cbdbe6, #8cb4d1, #4a7dab, #1d3c66)' },
+  ];
+
+  // App state
+  const state = {
+    year: 2019,
+    day: 219, // ~Aug 8 peak 2019 floods
+    layer: 'q',
+    selected: pickDefaultBasin(),
+    hovered: -1,
+    playing: false,
+    speed: 4,
+    scenario: { rainMult: 1, rainShiftDays: 0, urban: 0, damHold: 0, pumpMM: 0, useCalibrated: true },
+    forcing: null,       // current year decoded
+    warmup: null,        // prior year decoded
+    obs: null,           // { days, nG, data: Float32Array } | null
+    sim: null,           // current scenario result
+    base: null,          // baseline result (unmodified levers, same cal toggle)
+    rainCache: new Map(),
+    obsCache: new Map(),
+    reqSeq: 0,
+    view: { lon0: 82.0, lat0: 22.8, zoom: 1.0 },
+    dragging: false,
+    dragStart: null,
+  };
+
+  function pickDefaultBasin() {
+    // Prefer a well-calibrated Krishna or Godavari gauge, else largest basin
+    let best = 0, bestScore = -1;
+    for (let i = 0; i < N; i++) {
+      const b = BASINS[i];
+      if (b.src === 'c' && b.kgeCalVal != null && b.kgeCalVal > 0.35) {
+        const sc = (b.macro === 'Krishna' || b.macro === 'Godavari' ? 10 : 1) * (b.kgeCalVal + 0.5) * Math.log10(netTyped.totalArea[i] + 10);
+        if (sc > bestScore) { bestScore = sc; best = i; }
+      }
+    }
+    return best;
+  }
+
+  // DOM refs
+  const $ = id => document.getElementById(id);
+  const canvas = $('mapCanvas');
+  const ctx = canvas.getContext('2d');
+  const tooltip = $('tooltip');
+  const loadingBar = $('loadingBar');
+
+  // Web Worker with main-thread fallback
+  let worker = null;
+  try {
+    worker = new Worker('worker.js');
+    worker.onmessage = onWorkerMsg;
+    worker.onerror = () => { worker = null; };
+  } catch (e) {
+    worker = null;
+  }
+
+  function isBaselineScenario(sc) {
+    return Math.abs(sc.rainMult - 1) < 1e-6 &&
+      Math.round(sc.rainShiftDays) === 0 &&
+      Math.abs(sc.urban) < 1e-6 &&
+      Math.abs(sc.damHold) < 1e-6 &&
+      Math.abs(sc.pumpMM) < 1e-6;
+  }
+
+  function decodeRainBin(buf) {
+    const dv = new DataView(buf);
+    const magic = dv.getUint16(0, true);
+    const year = dv.getUint16(2, true);
+    const days = dv.getUint16(4, true);
+    const n = dv.getUint16(6, true);
+    if (magic !== 0x4957 || n !== N) throw new Error('Invalid rain pack header');
+    const len = days * n;
+    let off = 8;
+    const rain = new Float32Array(len);
+    const tmax = new Float32Array(len);
+    const tmin = new Float32Array(len);
+    for (let i = 0; i < len; i++, off += 2) rain[i] = dv.getUint16(off, true) * 0.1;
+    for (let i = 0; i < len; i++, off += 2) tmax[i] = dv.getInt16(off, true) * 0.1;
+    for (let i = 0; i < len; i++, off += 2) tmin[i] = dv.getInt16(off, true) * 0.1;
+    return { year, days, n, rain, tmax, tmin };
+  }
+
+  function decodeObsBin(buf) {
+    const dv = new DataView(buf);
+    const magic = dv.getUint16(0, true);
+    const year = dv.getUint16(2, true);
+    const days = dv.getUint16(4, true);
+    const nG = dv.getUint16(6, true);
+    if (magic !== 0x4F42) throw new Error('Invalid obs pack header');
+    const data = new Float32Array(days * nG);
+    for (let i = 0; i < data.length; i++) data[i] = dv.getFloat32(8 + i * 4, true);
+    return { year, days, nG, data };
+  }
+
+  async function fetchRain(year) {
+    if (year < META.rainYears[0] || year > META.rainYears[1]) return null;
+    if (state.rainCache.has(year)) return state.rainCache.get(year);
+    const resp = await fetch(`rain/${year}.bin`);
+    if (!resp.ok) return null;
+    const obj = decodeRainBin(await resp.arrayBuffer());
+    state.rainCache.set(year, obj);
+    return obj;
+  }
+
+  async function fetchObs(year) {
+    if (year < META.obsYears[0] || year > META.obsYears[1]) return null;
+    if (state.obsCache.has(year)) return state.obsCache.get(year);
+    const resp = await fetch(`obs/${year}.bin`);
+    if (!resp.ok) return null;
+    const obj = decodeObsBin(await resp.arrayBuffer());
+    state.obsCache.set(year, obj);
+    return obj;
+  }
+
+  function computeNational(res, forcing) {
+    const D = res.days;
+    const natOut = new Float32Array(D), natSM = new Float32Array(D),
+          natRes = new Float32Array(D), natSnow = new Float32Array(D), natRain = new Float32Array(D);
+    let totA = 0, totC = 0;
+    for (let i = 0; i < N; i++) { totA += netTyped.area[i]; totC += netTyped.resCap[i]; }
+    for (let d = 0; d < D; d++) {
+      const off = d * N;
+      let q = 0, sm = 0, rv = 0, sn = 0, rr = 0;
+      for (let i = 0; i < N; i++) {
+        if (netTyped.down[i] < 0) q += res.q[off + i];
+        sm += res.smFrac[off + i] * netTyped.area[i];
+        if (netTyped.resCap[i] > 0 && res.resFrac[off + i] >= 0) rv += res.resFrac[off + i] * netTyped.resCap[i];
+        sn += res.snow[off + i] * netTyped.area[i];
+        rr += forcing.rain[off + i] * netTyped.area[i];
+      }
+      natOut[d] = q; natSM[d] = totA ? sm / totA : 0; natRes[d] = totC ? rv / totC : 0;
+      natSnow[d] = totA ? sn / totA : 0; natRain[d] = totA ? rr / totA : 0;
+    }
+    return Object.assign(res, { natOut, natSM, natRes, natSnow, natRain });
+  }
+
+  function runSim(kind, scOverride) {
+    if (!state.forcing) return;
+    const reqId = ++state.reqSeq;
+    const sc = Object.assign({}, scOverride || state.scenario);
+    if (worker) {
+      // Copy typed arrays so cached forcing isn't neutered
+      const fCopy = {
+        days: state.forcing.days,
+        rain: state.forcing.rain.slice(),
+        tmax: state.forcing.tmax.slice(),
+        tmin: state.forcing.tmin.slice(),
+      };
+      const wCopy = state.warmup ? {
+        days: state.warmup.days,
+        rain: state.warmup.rain.slice(),
+        tmax: state.warmup.tmax.slice(),
+        tmin: state.warmup.tmin.slice(),
+      } : null;
+      worker.postMessage({
+        type: 'run', reqId, kind, net: {
+          n: N, down: DATA.net.down, order: DATA.net.order, area: DATA.net.area,
+          lat: DATA.net.lat, reachK: DATA.net.reachK, resCap: DATA.net.resCap, attrs: DATA.net.attrs,
+        }, forcing: fCopy, warmup: wCopy, scenario: sc,
+      }, [fCopy.rain.buffer, fCopy.tmax.buffer, fCopy.tmin.buffer,
+          ...(wCopy ? [wCopy.rain.buffer, wCopy.tmax.buffer, wCopy.tmin.buffer] : [])]);
+    } else {
+      const t0 = performance.now();
+      const model = window.IWS.createModel(netTyped, sc);
+      if (state.warmup) window.IWS.warmupYear(model, state.warmup, 1);
+      const res = computeNational(window.IWS.runYear(model, state.forcing, 1), state.forcing);
+      res.ms = Math.round(performance.now() - t0);
+      applySimResult(kind, res);
+    }
+  }
+
+  function onWorkerMsg(e) {
+    const msg = e.data;
+    if (!msg) return;
+    if (msg.type === 'error') {
+      loadingBar.style.display = 'none';
+      console.error('Worker error:', msg.message);
+      return;
+    }
+    if (msg.type === 'result') {
+      applySimResult(msg.kind, msg);
+    }
+  }
+
+  function applySimResult(kind, res) {
+    if (kind === 'base') {
+      state.base = res;
+      if (isBaselineScenario(state.scenario)) state.sim = res;
+    } else {
+      state.sim = res;
+      if (isBaselineScenario(state.scenario)) state.base = res;
+    }
+    loadingBar.style.display = 'none';
+    $('runStat').textContent = `HBV ${res.ms} ms · ${res.days}d`;
+    const scrub = $('dayScrub');
+    scrub.max = String(res.days - 1);
+    if (state.day >= res.days) state.day = res.days - 1;
+    scrub.value = String(state.day);
+    renderAll();
+  }
+
+  async function loadYear(year, preferredDay) {
+    state.year = year;
+    $('yearSel').value = String(year);
+    updatePresetButtons();
+    loadingBar.style.display = 'block';
+    try {
+      const [f, w, o] = await Promise.all([
+        fetchRain(year),
+        fetchRain(year - 1),
+        fetchObs(year),
+      ]);
+      state.forcing = f;
+      state.warmup = w;
+      state.obs = o;
+      if (preferredDay != null) state.day = Math.min(preferredDay, f.days - 1);
+      const baseSc = { rainMult: 1, rainShiftDays: 0, urban: 0, damHold: 0, pumpMM: 0, useCalibrated: state.scenario.useCalibrated };
+      runSim('base', baseSc);
+      if (!isBaselineScenario(state.scenario)) runSim('scenario', state.scenario);
+    } catch (err) {
+      loadingBar.style.display = 'none';
+      $('networkBadge').textContent = 'Error loading year ' + year + ': ' + err.message;
+      console.error(err);
+    }
+  }
+
+  // Color scales (RGB interpolation)
+  function lerpColor(stops, t) {
+    t = Math.max(0, Math.min(1, t));
+    const s = t * (stops.length - 1);
+    const i = Math.min(stops.length - 2, Math.floor(s));
+    const f = s - i;
+    const a = stops[i], b = stops[i + 1];
+    return `rgb(${Math.round(a[0] + (b[0] - a[0]) * f)},${Math.round(a[1] + (b[1] - a[1]) * f)},${Math.round(a[2] + (b[2] - a[2]) * f)})`;
+  }
+  const STOPS = {
+    q: [[237,233,223],[185,215,220],[76,150,171],[28,95,134],[14,46,82]],
+    rain: [[240,236,227],[181,216,200],[61,152,140],[31,92,126],[36,47,104]],
+    sm: [[201,127,80],[223,190,120],[185,201,140],[79,140,102],[31,90,85]],
+    gw: [[238,229,212],[197,209,192],[111,156,177],[46,103,140],[22,54,86]],
+    res: [[184,77,51],[216,155,69],[217,208,142],[84,150,145],[25,77,111]],
+    snow: [[237,233,223],[203,219,230],[140,180,209],[74,125,171],[29,60,102]],
+  };
+
+  function valueForBasin(i, d) {
+    if (!state.sim || !state.forcing) return null;
+    const k = d * N + i;
+    switch (state.layer) {
+      case 'q': return state.sim.q[k];
+      case 'rain': return state.forcing.rain[k] * state.scenario.rainMult;
+      case 'sm': return state.sim.smFrac[k];
+      case 'gw': return state.sim.gw[k];
+      case 'res': return netTyped.resCap[i] > 0 ? state.sim.resFrac[k] : null;
+      case 'snow': return state.sim.snow[k];
+    }
+    return null;
+  }
+
+  function colorForBasin(i, d) {
+    const v = valueForBasin(i, d);
+    if (v == null || !isFinite(v)) return '#e6e1d6';
+    switch (state.layer) {
+      case 'q': return lerpColor(STOPS.q, Math.log10(1 + Math.max(0, v)) / 4.35);
+      case 'rain': return lerpColor(STOPS.rain, Math.pow(Math.min(1, v / 90), 0.72));
+      case 'sm': return lerpColor(STOPS.sm, v);
+      case 'gw': return lerpColor(STOPS.gw, Math.min(1, v / 350));
+      case 'res': return v < 0 ? '#e6e1d6' : lerpColor(STOPS.res, v);
+      case 'snow': return v < 0.5 ? '#ede9df' : lerpColor(STOPS.snow, Math.pow(Math.min(1, v / 600), 0.55));
+    }
+    return '#e6e1d6';
+  }
+
+  // Projection (equirectangular centered on India with cos(lat0))
+  const COS_LAT = Math.cos(22.5 * Math.PI / 180);
+  function getProj() {
+    const rect = canvas.getBoundingClientRect();
+    const w = rect.width || 800, h = rect.height || 600;
+    const baseScale = Math.min(w / 26.5, h / 31.5) * state.view.zoom;
+    return {
+      w, h, scale: baseScale,
+      toXY(lon, lat) {
+        return [
+          w * 0.5 + (lon - state.view.lon0) * baseScale * COS_LAT,
+          h * 0.5 - (lat - state.view.lat0) * baseScale,
+        ];
+      },
+      toLL(x, y) {
+        return [
+          state.view.lon0 + (x - w * 0.5) / (baseScale * COS_LAT),
+          state.view.lat0 - (y - h * 0.5) / baseScale,
+        ];
+      },
+    };
+  }
+
+  function resizeCanvas() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+    canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+    canvas.style.width = rect.width + 'px';
+    canvas.style.height = rect.height + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawMap();
+  }
+
+  function drawMap() {
+    const proj = getProj();
+    ctx.clearRect(0, 0, proj.w, proj.h);
+
+    // Subtle ocean paper background + lat/lon graticule
+    ctx.fillStyle = '#dfe5e7';
+    ctx.fillRect(0, 0, proj.w, proj.h);
+    ctx.strokeStyle = 'rgba(27, 36, 44, 0.06)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let lo = 65; lo <= 100; lo += 5) {
+      const [x, y0] = proj.toXY(lo, 6), [, y1] = proj.toXY(lo, 38);
+      ctx.moveTo(x, y0); ctx.lineTo(x, y1);
+    }
+    for (let la = 10; la <= 35; la += 5) {
+      const [x0, y] = proj.toXY(66, la), [x1] = proj.toXY(99, la);
+      ctx.moveTo(x0, y); ctx.lineTo(x1, y);
+    }
+    ctx.stroke();
+
+    // India land silhouette
+    ctx.fillStyle = '#f2eee5';
+    ctx.strokeStyle = '#9aa09f';
+    ctx.lineWidth = 1.0;
+    for (const ring of INDIA) {
+      ctx.beginPath();
+      for (let k = 0; k < ring.length; k++) {
+        const [x, y] = proj.toXY(ring[k][0], ring[k][1]);
+        if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+
+    // Sub-basin choropleth
+    const d = state.day;
+    for (let i = 0; i < N; i++) {
+      const rings = POLYS[i];
+      if (!rings || !rings.length) continue;
+      ctx.fillStyle = colorForBasin(i, d);
+      ctx.beginPath();
+      for (const ring of rings) {
+        for (let k = 0; k < ring.length; k++) {
+          const [x, y] = proj.toXY(ring[k][0], ring[k][1]);
+          if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+      }
+      ctx.fill();
+      ctx.strokeStyle = BASINS[i].src === 'c' ? 'rgba(27,36,44,0.22)' : 'rgba(92,82,68,0.18)';
+      ctx.lineWidth = BASINS[i].src === 'c' ? 0.55 : 0.45;
+      ctx.stroke();
+    }
+
+    // Subtle state boundaries
+    if (STATES.length) {
+      ctx.strokeStyle = 'rgba(27,36,44,0.16)';
+      ctx.lineWidth = 0.7;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      for (const ring of STATES) {
+        for (let k = 0; k < ring.length; k++) {
+          const [x, y] = proj.toXY(ring[k][0], ring[k][1]);
+          if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Rivers scaled by live discharge Q^0.4
+    if (state.sim) {
+      const qOff = d * N;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (const r of RIVERS) {
+        const q = Math.max(0, state.sim.q[qOff + r.b]);
+        if (q < 8 && r.u < 20000) continue;
+        const w = Math.max(0.55, Math.min(5.2, 0.28 * Math.pow(q, 0.34)));
+        ctx.strokeStyle = q > 1500 ? 'rgba(13, 56, 99, 0.88)' : 'rgba(30, 102, 138, 0.68)';
+        ctx.lineWidth = w;
+        ctx.beginPath();
+        const c = r.c;
+        for (let k = 0; k < c.length; k++) {
+          const [x, y] = proj.toXY(c[k][0], c[k][1]);
+          if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+    }
+
+    // Reservoir rings on large dams (> 1 km3)
+    for (let i = 0; i < N; i++) {
+      if (netTyped.resCap[i] < 1e9) continue;
+      const [x, y] = proj.toXY(netTyped.lon[i], netTyped.lat[i]);
+      const rad = Math.max(2.6, Math.min(6.2, 1.8 + Math.pow(netTyped.resCap[i] / 1e9, 0.35)));
+      const fill = state.sim ? Math.max(0, Math.min(1, state.sim.resFrac[d * N + i])) : 0.5;
+      ctx.fillStyle = fill < 0.25 ? '#b84d33' : fill > 0.9 ? '#1a6b6d' : '#f4e8c4';
+      ctx.strokeStyle = '#1b242c';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+
+    // Hover & Selected highlights
+    for (const idx of [state.hovered, state.selected]) {
+      if (idx < 0 || idx >= N) continue;
+      const rings = POLYS[idx];
+      if (!rings || !rings.length) continue;
+      ctx.beginPath();
+      for (const ring of rings) {
+        for (let k = 0; k < ring.length; k++) {
+          const [x, y] = proj.toXY(ring[k][0], ring[k][1]);
+          if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+      }
+      ctx.strokeStyle = idx === state.selected ? '#b84d33' : '#1b242c';
+      ctx.lineWidth = idx === state.selected ? 2.2 : 1.5;
+      ctx.stroke();
+    }
+  }
+
+  function pointInRing(x, y, ring) {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const xi = ring[i][0], yi = ring[i][1];
+      const xj = ring[j][0], yj = ring[j][1];
+      const inter = ((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / ((yj - yi) || 1e-12) + xi);
+      if (inter) inside = !inside;
+    }
+    return inside;
+  }
+
+  function hitTest(lon, lat) {
+    // Check smaller basins first so nested catchments pick accurately
+    let best = -1, bestArea = 1e12;
+    for (let i = 0; i < N; i++) {
+      const bb = BBOX[i];
+      if (lon < bb[0] || lon > bb[2] || lat < bb[1] || lat > bb[3]) continue;
+      for (const ring of POLYS[i]) {
+        if (pointInRing(lon, lat, ring)) {
+          if (netTyped.area[i] < bestArea) { bestArea = netTyped.area[i]; best = i; }
+          break;
+        }
+      }
+    }
+    return best;
+  }
+
+  function fmtQ(q) {
+    if (q == null || !isFinite(q)) return '—';
+    if (q >= 10000) return (q / 1000).toFixed(1) + 'k';
+    if (q >= 1000) return Math.round(q).toLocaleString();
+    if (q >= 10) return q.toFixed(0);
+    return q.toFixed(1);
+  }
+
+  function dateStr(year, doy0) {
+    const dt = new Date(Date.UTC(year, 0, 1 + doy0));
+    return dt.toISOString().slice(0, 10);
+  }
+
+  function renderKPIs() {
+    $('dateReadout').textContent = dateStr(state.year, state.day);
+    if (!state.sim) return;
+    const d = state.day;
+    $('kpiOut').textContent = fmtQ(state.sim.natOut[d]) + ' m³/s';
+    $('kpiSM').textContent = (state.sim.natSM[d] * 100).toFixed(1) + '%';
+    $('kpiRes').textContent = (state.sim.natRes[d] * 100).toFixed(1) + '%';
+    $('kpiSnow').textContent = state.sim.natSnow[d].toFixed(1) + ' mm';
+    const cs = META.calSummary || {};
+    const kgeEl = $('kpiKGE');
+    kgeEl.textContent = state.scenario.useCalibrated
+      ? (cs.median_cal_val_kge != null ? cs.median_cal_val_kge.toFixed(2) : '—')
+      : (cs.median_raw_val_kge != null ? cs.median_raw_val_kge.toFixed(2) : '—');
+    const allVal = cs.median_cal_val_kge != null ? cs.median_cal_val_kge.toFixed(3) : '—';
+    const unregVal = cs.median_unreg_val_kge != null ? cs.median_unreg_val_kge.toFixed(3) : '—';
+    const regVal = cs.median_reg_val_kge != null ? cs.median_reg_val_kge.toFixed(3) : '—';
+    kgeEl.title = `All gauges: ${allVal} · Unregulated: ${unregVal} · Regulated: ${regVal}`;
+  }
+
+  function skillClass(kge) {
+    if (kge == null) return '';
+    if (kge >= 0.5) return 'good';
+    if (kge >= 0.15) return 'warn';
+    return 'bad';
+  }
+
+  function renderBasinPanel() {
+    const i = state.selected;
+    if (i < 0 || i >= N) return;
+    const b = BASINS[i];
+    const a = netTyped.attrs[i];
+    const d = state.day;
+    $('bName').textContent = b.name;
+    const tag = $('bTag');
+    tag.textContent = b.src === 'c' ? `CAMELS-IND ${b.id}` : 'DEM Prior';
+    tag.className = 'src-tag ' + (b.src === 'c' ? 'camels' : 'dem');
+    const upStr = netTyped.totalArea[i] > netTyped.area[i] * 1.05
+      ? ` · upstream ${Math.round(netTyped.totalArea[i]).toLocaleString()} km²` : '';
+    $('bSub').textContent = `${b.macro} · ${b.river} · inc ${Math.round(netTyped.area[i]).toLocaleString()} km²${upStr}`;
+
+    if (state.sim && state.forcing) {
+      const k = d * N + i;
+      $('mQ').textContent = fmtQ(state.sim.q[k]) + ' m³/s';
+      $('mRain').textContent = (state.forcing.rain[k] * state.scenario.rainMult).toFixed(1) + ' mm';
+      $('mSM').textContent = (state.sim.smFrac[k] * 100).toFixed(0) + '%';
+      $('mGW').textContent = state.sim.gw[k].toFixed(0) + ' mm';
+      $('mRes').textContent = netTyped.resCap[i] > 0 ? (state.sim.resFrac[k] * 100).toFixed(0) + '%' : 'n/a';
+      $('mSnow').textContent = state.sim.snow[k].toFixed(1) + ' mm';
+    }
+
+    const srow = $('skillRow');
+    srow.innerHTML = '';
+    if (b.src === 'c') {
+      const kge = state.scenario.useCalibrated ? b.kgeCalVal : b.kgeRawVal;
+      const pills = [];
+      if (kge != null) pills.push(`<span class="skill-pill ${skillClass(kge)}">Val KGE ${kge.toFixed(2)}</span>`);
+      if (state.scenario.useCalibrated && b.nseCalVal != null) pills.push(`<span class="skill-pill ${skillClass(b.nseCalVal)}">NSE ${b.nseCalVal.toFixed(2)}</span>`);
+      if (state.scenario.useCalibrated && b.biasCalVal != null) pills.push(`<span class="skill-pill">Bias ${b.biasCalVal > 0 ? '+' : ''}${b.biasCalVal.toFixed(0)}%</span>`);
+      pills.push(`<span class="skill-pill">${b.isCal ? 'Calibrated' : 'Prior'}</span>`);
+      srow.innerHTML = pills.join('');
+    } else {
+      srow.innerHTML = `<span class="skill-pill">Ungauged (Copernicus DEM + regional priors)</span>`;
+    }
+
+    const dn = netTyped.down[i];
+    $('attrRoute').textContent = dn >= 0 ? `→ ${BASINS[dn].name}` : '→ Basin Outlet';
+    const items = [
+      ['Elevation', `${Math.round(a.elev)} m`],
+      ['Slope', `${Number(a.slope).toFixed(1)}°`],
+      ['Lapse dT', `${b.lapse > 0 ? '+' : ''}${Number(b.lapse).toFixed(1)} °C`],
+      ['Reach K', `${Number(netTyped.reachK[i]).toFixed(2)} d`],
+      ['Reservoir', netTyped.resCap[i] > 0 ? `${(netTyped.resCap[i] / 1e9).toFixed(2)} km³` : 'none'],
+      ['Sand / Clay', `${Math.round(a.sand)}% / ${Math.round(a.clay)}%`],
+      ['Forest / Crop', `${Math.round(a.forest * 100)}% / ${Math.round(a.crop * 100)}%`],
+      ['Urban', `${(a.urban * 100).toFixed(1)}%`],
+    ];
+    $('attrList').innerHTML = items.map(([k, v]) => `<div><span>${k}</span><span class="av">${v}</span></div>`).join('')
+      + `<div style="grid-column:1/-1;"><span>Lithology</span><span class="av" style="text-align:right;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${a.lithLabel || 'unknown'}</span></div>`;
+
+    drawHydrograph();
+  }
+
+  function drawHydrograph() {
+    const svg = $('hydroSvg');
+    const i = state.selected;
+    if (!state.sim || !state.forcing || i < 0) { svg.innerHTML = ''; return; }
+    const D = state.sim.days;
+    const W = 360, H = 185, PL = 40, PR = 8, PT = 8, PB = 18;
+    const pw = W - PL - PR, ph = H - PT - PB;
+
+    const obsCol = netTyped.obsIdx[i];
+    const hasObs = obsCol >= 0 && state.obs && state.obs.days === D;
+
+    let maxQ = 1, maxR = 1, peakD = 0, peakQ = 0;
+    const simArr = new Float32Array(D);
+    const baseArr = state.base ? new Float32Array(D) : null;
+    const obsArr = hasObs ? new Float32Array(D) : null;
+    const rainArr = new Float32Array(D);
+    for (let d = 0; d < D; d++) {
+      const k = d * N + i;
+      const q = state.sim.q[k];
+      simArr[d] = q;
+      if (q > peakQ) { peakQ = q; peakD = d; }
+      if (q > maxQ) maxQ = q;
+      if (baseArr) {
+        const bq = state.base.q[k];
+        baseArr[d] = bq;
+        if (bq > maxQ) maxQ = bq;
+      }
+      if (hasObs) {
+        const oq = state.obs.data[d * state.obs.nG + obsCol];
+        obsArr[d] = oq;
+        if (isFinite(oq) && oq > maxQ) maxQ = oq;
+      }
+      const r = state.forcing.rain[k] * state.scenario.rainMult;
+      rainArr[d] = r;
+      if (r > maxR) maxR = r;
+    }
+    maxQ *= 1.12;
+    maxR = Math.max(25, maxR * 1.1);
+
+    const sx = d => PL + (d / (D - 1)) * pw;
+    const sy = q => PT + ph - (q / maxQ) * ph;
+    const rHMax = 36;
+
+    let out = [];
+    // Monsoon shading JJAS
+    out.push(`<rect x="${sx(151).toFixed(1)}" y="${PT}" width="${(sx(273) - sx(151)).toFixed(1)}" height="${ph}" fill="rgba(26,107,109,0.06)"/>`);
+    // Horizontal grid lines
+    for (let t = 0; t <= 3; t++) {
+      const qv = (maxQ * t) / 3;
+      const yy = sy(qv).toFixed(1);
+      out.push(`<line x1="${PL}" y1="${yy}" x2="${W - PR}" y2="${yy}" stroke="#e5e0d5" stroke-width="0.8"/>`);
+      out.push(`<text x="${PL - 4}" y="${(+yy + 3).toFixed(1)}" text-anchor="end" font-size="9" fill="#6c7781" font-family="ui-monospace,monospace">${fmtQ(qv)}</text>`);
+    }
+    // Rain bars (inverted from top)
+    let rPath = '';
+    for (let d = 0; d < D; d++) {
+      if (rainArr[d] < 0.5) continue;
+      const bh = Math.min(rHMax, (rainArr[d] / maxR) * rHMax);
+      const x = sx(d).toFixed(1);
+      rPath += `M${x},${PT}v${bh.toFixed(1)}`;
+    }
+    if (rPath) out.push(`<path d="${rPath}" stroke="rgba(36,95,143,0.42)" stroke-width="1.1"/>`);
+
+    // Baseline dashed
+    if (baseArr && !isBaselineScenario(state.scenario)) {
+      let bp = '';
+      for (let d = 0; d < D; d++) bp += (d === 0 ? 'M' : 'L') + sx(d).toFixed(1) + ',' + sy(baseArr[d]).toFixed(1);
+      out.push(`<path d="${bp}" fill="none" stroke="#8a949d" stroke-width="1.2" stroke-dasharray="3,2"/>`);
+    }
+    // Observed CWC
+    let obsCount = 0;
+    if (obsArr) {
+      let op = '', pen = false;
+      for (let d = 0; d < D; d++) {
+        const v = obsArr[d];
+        if (!isFinite(v)) { pen = false; continue; }
+        obsCount++;
+        op += (pen ? 'L' : 'M') + sx(d).toFixed(1) + ',' + sy(v).toFixed(1);
+        pen = true;
+      }
+      if (op) out.push(`<path d="${op}" fill="none" stroke="#b84d33" stroke-width="1.35" opacity="0.9"/>`);
+    }
+    // Simulated line
+    let sp = '';
+    for (let d = 0; d < D; d++) sp += (d === 0 ? 'M' : 'L') + sx(d).toFixed(1) + ',' + sy(simArr[d]).toFixed(1);
+    out.push(`<path d="${sp}" fill="none" stroke="#1a6b6d" stroke-width="1.8"/>`);
+
+    // Current day crosshair
+    const cx = sx(state.day).toFixed(1);
+    out.push(`<line x1="${cx}" y1="${PT}" x2="${cx}" y2="${PT + ph}" stroke="#1b242c" stroke-width="1" opacity="0.65"/>`);
+    out.push(`<circle cx="${cx}" cy="${sy(simArr[state.day]).toFixed(1)}" r="3.2" fill="#1a6b6d" stroke="#fff" stroke-width="1"/>`);
+
+    // X-axis month labels
+    const mos = [[0,'Jan'],[59,'Mar'],[120,'May'],[181,'Jul'],[243,'Sep'],[304,'Nov']];
+    for (const [md, ml] of mos) {
+      out.push(`<text x="${sx(md).toFixed(1)}" y="${H - 4}" text-anchor="middle" font-size="9" fill="#6c7781">${ml}</text>`);
+    }
+
+    svg.innerHTML = out.join('');
+    $('chartSubL').textContent = `Peak sim: ${fmtQ(peakQ)} m³/s (${dateStr(state.year, peakD).slice(5)})`;
+    $('chartSubR').textContent = obsCount > 0 ? `CWC obs: ${obsCount}d in ${state.year}` : (BASINS[i].src === 'c' ? `No CWC obs in ${state.year}` : 'Ungauged DEM basin');
+  }
+
+  function renderAll() {
+    drawMap();
+    renderKPIs();
+    renderBasinPanel();
+  }
+
+  function updateLegend() {
+    const L = LAYERS.find(l => l.id === state.layer);
+    if (!L) return;
+    $('legendTitle').textContent = L.title;
+    $('legendBar').style.background = L.grad;
+    $('legendTicks').innerHTML = L.ticks.map(t => `<span>${t}</span>`).join('');
+  }
+
+  function updatePresetButtons() {
+    document.querySelectorAll('#presets .pill').forEach(btn => {
+      btn.classList.toggle('active', Number(btn.dataset.year) === state.year);
+    });
+  }
+
+  function buildControls() {
+    // Year selector
+    const ys = $('yearSel');
+    const bundledYears = [2023, 2019, 2018, 2015, 1972];
+    for (const y of bundledYears) {
+      const opt = document.createElement('option');
+      opt.value = String(y); opt.textContent = String(y);
+      ys.appendChild(opt);
+    }
+    ys.value = String(state.year);
+    ys.addEventListener('change', () => loadYear(Number(ys.value)));
+
+    // Preset pills
+    const pbox = $('presets');
+    for (const p of META.presets || []) {
+      const btn = document.createElement('button');
+      btn.className = 'pill';
+      btn.dataset.year = String(p.year);
+      btn.textContent = p.label;
+      btn.title = p.desc;
+      btn.addEventListener('click', () => {
+        const pd = p.year === 2019 ? 219 : p.year === 2018 ? 227 : p.year === 2023 ? 190 : 210;
+        loadYear(p.year, pd);
+      });
+      pbox.appendChild(btn);
+    }
+
+    // Layer buttons
+    const lbox = $('layerBtns');
+    for (const L of LAYERS) {
+      const btn = document.createElement('button');
+      btn.className = 'layer-btn' + (L.id === state.layer ? ' active' : '');
+      btn.textContent = L.label;
+      btn.addEventListener('click', () => {
+        state.layer = L.id;
+        lbox.querySelectorAll('.layer-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        updateLegend();
+        drawMap();
+      });
+      lbox.appendChild(btn);
+    }
+    updateLegend();
+
+    // Network badge
+    $('networkBadge').innerHTML = `<strong>${N} sub-basins</strong> · ${META.nCamels} CAMELS-IND gauges + ${META.nDem} Copernicus DEM · ${(META.totalResKm3 || 0).toFixed(1)} km³ storage`;
+
+    // Map interactions
+    canvas.addEventListener('pointerdown', e => {
+      state.dragging = true;
+      state.dragStart = { x: e.clientX, y: e.clientY, lon0: state.view.lon0, lat0: state.view.lat0, moved: false };
+    });
+    window.addEventListener('pointermove', e => {
+      if (state.dragging && state.dragStart) {
+        const dx = e.clientX - state.dragStart.x, dy = e.clientY - state.dragStart.y;
+        if (Math.hypot(dx, dy) > 4) state.dragStart.moved = true;
+        const proj = getProj();
+        state.view.lon0 = state.dragStart.lon0 - dx / (proj.scale * COS_LAT);
+        state.view.lat0 = state.dragStart.lat0 + dy / proj.scale;
+        drawMap();
+        return;
+      }
+      if (e.target === canvas) {
+        const rect = canvas.getBoundingClientRect();
+        const [lon, lat] = getProj().toLL(e.clientX - rect.left, e.clientY - rect.top);
+        const h = hitTest(lon, lat);
+        if (h !== state.hovered) { state.hovered = h; drawMap(); }
+        if (h >= 0) {
+          const b = BASINS[h];
+          const v = valueForBasin(h, state.day);
+          let vStr = v == null ? 'n/a' : state.layer === 'q' ? `${fmtQ(v)} m³/s`
+            : state.layer === 'sm' || state.layer === 'res' ? `${(v * 100).toFixed(1)}%` : `${v.toFixed(1)} mm`;
+          tooltip.innerHTML = `<div class="tt-name">${b.name}</div><div class="tt-meta">${b.macro} · ${b.src === 'c' ? 'CAMELS-IND' : 'DEM prior'}</div><div class="tt-val">${state.layer.toUpperCase()}: ${vStr}</div>`;
+          tooltip.style.display = 'block';
+          tooltip.style.left = Math.min(rect.width - 210, e.clientX - rect.left + 14) + 'px';
+          tooltip.style.top = Math.max(8, e.clientY - rect.top - 10) + 'px';
+        } else {
+          tooltip.style.display = 'none';
+        }
+      }
+    });
+    window.addEventListener('pointerup', e => {
+      if (state.dragging && state.dragStart && !state.dragStart.moved && e.target === canvas) {
+        const rect = canvas.getBoundingClientRect();
+        const [lon, lat] = getProj().toLL(e.clientX - rect.left, e.clientY - rect.top);
+        const h = hitTest(lon, lat);
+        if (h >= 0) { state.selected = h; renderAll(); }
+      }
+      state.dragging = false;
+      state.dragStart = null;
+    });
+    canvas.addEventListener('mouseleave', () => { tooltip.style.display = 'none'; state.hovered = -1; drawMap(); });
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      const f = e.deltaY < 0 ? 1.18 : 1 / 1.18;
+      state.view.zoom = Math.max(0.75, Math.min(9, state.view.zoom * f));
+      drawMap();
+    }, { passive: false });
+
+    $('zoomInBtn').addEventListener('click', () => { state.view.zoom = Math.min(9, state.view.zoom * 1.3); drawMap(); });
+    $('zoomOutBtn').addEventListener('click', () => { state.view.zoom = Math.max(0.75, state.view.zoom / 1.3); drawMap(); });
+    $('resetViewBtn').addEventListener('click', () => { state.view = { lon0: 82.0, lat0: 22.8, zoom: 1.0 }; drawMap(); });
+
+    // Hydrograph click scrubs to day
+    $('hydroSvg').addEventListener('click', e => {
+      if (!state.sim) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      const xFrac = ((e.clientX - rect.left) / rect.width) * 360;
+      const d = Math.round(((xFrac - 40) / (360 - 48)) * (state.sim.days - 1));
+      state.day = Math.max(0, Math.min(state.sim.days - 1, d));
+      $('dayScrub').value = String(state.day);
+      renderAll();
+    });
+
+    // Playback
+    let animTimer = null;
+    function tick() {
+      if (!state.playing || !state.sim) return;
+      state.day = (state.day + state.speed) % state.sim.days;
+      $('dayScrub').value = String(state.day);
+      renderAll();
+      animTimer = requestAnimationFrame(() => setTimeout(tick, 70));
+    }
+    $('playBtn').addEventListener('click', () => {
+      state.playing = !state.playing;
+      $('playBtn').textContent = state.playing ? '❚❚ Pause' : '▶ Play';
+      if (state.playing) tick();
+      else if (animTimer) cancelAnimationFrame(animTimer);
+    });
+    $('speedSel').addEventListener('change', e => { state.speed = Number(e.target.value); });
+    $('dayScrub').addEventListener('input', e => { state.day = Number(e.target.value); renderAll(); });
+
+    // What-if sliders (debounced)
+    let scTimer = null;
+    function scheduleScenario(recomputeBase) {
+      $('scBadge').textContent = isBaselineScenario(state.scenario) ? 'Baseline' : 'Modified';
+      $('scBadge').style.color = isBaselineScenario(state.scenario) ? 'var(--muted)' : 'var(--terracotta)';
+      clearTimeout(scTimer);
+      scTimer = setTimeout(() => {
+        if (recomputeBase) {
+          runSim('base', { rainMult: 1, rainShiftDays: 0, urban: 0, damHold: 0, pumpMM: 0, useCalibrated: state.scenario.useCalibrated });
+        }
+        runSim('scenario', state.scenario);
+      }, 60);
+    }
+    $('calToggle').addEventListener('change', e => { state.scenario.useCalibrated = e.target.checked; scheduleScenario(true); });
+    $('sRain').addEventListener('input', e => { state.scenario.rainMult = Number(e.target.value); $('vRain').textContent = state.scenario.rainMult.toFixed(2) + '×'; scheduleScenario(false); });
+    $('sShift').addEventListener('input', e => { state.scenario.rainShiftDays = Number(e.target.value); $('vShift').textContent = (state.scenario.rainShiftDays > 0 ? '+' : '') + state.scenario.rainShiftDays + ' d'; scheduleScenario(false); });
+    $('sUrban').addEventListener('input', e => { state.scenario.urban = Number(e.target.value); $('vUrban').textContent = '+' + Math.round(state.scenario.urban * 100) + '%'; scheduleScenario(false); });
+    $('sDam').addEventListener('input', e => { state.scenario.damHold = Number(e.target.value); $('vDam').textContent = (state.scenario.damHold > 0 ? '+' : '') + state.scenario.damHold.toFixed(2); scheduleScenario(false); });
+    $('sPump').addEventListener('input', e => { state.scenario.pumpMM = Number(e.target.value); $('vPump').textContent = state.scenario.pumpMM.toFixed(1) + ' mm/d'; scheduleScenario(false); });
+
+    $('resetScBtn').addEventListener('click', () => {
+      state.scenario.rainMult = 1; state.scenario.rainShiftDays = 0; state.scenario.urban = 0; state.scenario.damHold = 0; state.scenario.pumpMM = 0;
+      $('sRain').value = '1'; $('vRain').textContent = '1.00×';
+      $('sShift').value = '0'; $('vShift').textContent = '0 d';
+      $('sUrban').value = '0'; $('vUrban').textContent = '+0%';
+      $('sDam').value = '0'; $('vDam').textContent = '0.00';
+      $('sPump').value = '0'; $('vPump').textContent = '0.0 mm/d';
+      scheduleScenario(false);
+    });
+    $('jumpPeakBtn').addEventListener('click', () => {
+      if (!state.sim || state.selected < 0) return;
+      let pk = 0, pd = 0;
+      for (let d = 0; d < state.sim.days; d++) {
+        const q = state.sim.q[d * N + state.selected];
+        if (q > pk) { pk = q; pd = d; }
+      }
+      state.day = pd; $('dayScrub').value = String(pd); renderAll();
+    });
+
+    // Modal
+    $('aboutBtn').addEventListener('click', () => $('aboutModal').classList.add('open'));
+    $('closeModalBtn').addEventListener('click', () => $('aboutModal').classList.remove('open'));
+    $('aboutModal').addEventListener('click', e => { if (e.target.id === 'aboutModal') $('aboutModal').classList.remove('open'); });
+
+    window.addEventListener('resize', resizeCanvas);
+  }
+
+  buildControls();
+  resizeCanvas();
+  loadYear(2019, 219);
+})();
+
+</script>
+</body>
+</html>

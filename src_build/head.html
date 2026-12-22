@@ -1,0 +1,496 @@
+<title>IndiaWaterSim — All-India Daily Basin Hydrology Simulator</title>
+<style>
+:root {
+  --bg: #f6f4ef;
+  --surface: #fbfaf6;
+  --surface-alt: #ece8de;
+  --masthead: #1b242c;
+  --ink: #1b242c;
+  --ink-2: #4a5660;
+  --muted: #6c7781;
+  --border: #d5cfc3;
+  --border-strong: #b6afa0;
+  --teal: #1a6b6d;
+  --teal-soft: #d7e8e7;
+  --blue: #245f8f;
+  --terracotta: #b84d33;
+  --terracotta-soft: #f2ddd6;
+  --ochre: #b07d22;
+  --sage: #3f6e4c;
+  --indigo: #445b7e;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --serif: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0; height: 100%;
+  background: var(--bg); color: var(--ink);
+  font-family: var(--sans); font-size: 13px; line-height: 1.4;
+  overflow: hidden;
+}
+.app {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  height: 100vh; width: 100vw;
+}
+/* Header */
+header.top {
+  background: var(--masthead); color: #f6f4ef;
+  padding: 8px 16px;
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  border-bottom: 1px solid #0e1419;
+}
+.brand { display: flex; align-items: baseline; gap: 8px; margin-right: 4px; }
+.brand h1 {
+  margin: 0; font-family: var(--serif); font-size: 17px; font-weight: 600;
+  letter-spacing: -0.01em; color: #f6f4ef;
+}
+.brand .sub {
+  font-size: 10.5px; color: #9eb0bd; letter-spacing: 0.04em; text-transform: uppercase;
+}
+.ctrl-group { display: flex; align-items: center; gap: 5px; }
+.ctrl-group label { font-size: 10.5px; color: #9eb0bd; text-transform: uppercase; letter-spacing: 0.04em; }
+select#yearSel {
+  background: #28343e; color: #f6f4ef; border: 1px solid #41515e;
+  border-radius: 5px; padding: 4px 7px; font-family: var(--mono); font-size: 12px;
+  cursor: pointer;
+}
+.presets { display: flex; gap: 4px; flex-wrap: wrap; }
+button.pill {
+  background: #28343e; color: #d9e1e7; border: 1px solid #41515e;
+  border-radius: 999px; padding: 3px 9px; font-size: 11px; cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+button.pill:hover { background: #344450; color: #fff; }
+button.pill.active { background: var(--teal); border-color: #3da0a3; color: #fff; font-weight: 600; }
+button.ghost-btn {
+  margin-left: auto;
+  background: transparent; color: #c9d4dc; border: 1px solid #41515e;
+  border-radius: 5px; padding: 4px 9px; font-size: 11px; cursor: pointer;
+}
+button.ghost-btn:hover { background: #28343e; color: #fff; }
+
+/* Sub-toolbar: layers + KPIs */
+.toolbar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 6px 16px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+.layers { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.layers .lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-right: 4px; }
+button.layer-btn {
+  background: var(--surface-alt); color: var(--ink-2);
+  border: 1px solid var(--border); border-radius: 5px;
+  padding: 3px 9px; font-size: 11.5px; cursor: pointer;
+}
+button.layer-btn:hover { border-color: var(--border-strong); color: var(--ink); }
+button.layer-btn.active {
+  background: var(--ink); color: #f6f4ef; border-color: var(--ink); font-weight: 600;
+}
+.kpis { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.kpi { display: flex; flex-direction: column; align-items: flex-end; min-width: 78px; }
+.kpi .k { font-size: 9.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.kpi .v { font-family: var(--mono); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); }
+.kpi .v.accent { color: var(--teal); }
+
+/* Main split workspace */
+.main {
+  display: grid; grid-template-columns: 1fr 400px;
+  min-height: 0; overflow: hidden;
+}
+.map-wrap {
+  position: relative; background: #e9e4d8; overflow: hidden; min-height: 0;
+}
+canvas#mapCanvas {
+  display: block; width: 100%; height: 100%; cursor: grab;
+}
+canvas#mapCanvas:active { cursor: grabbing; }
+
+.map-overlay-tl {
+  position: absolute; top: 10px; left: 10px; pointer-events: none;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.map-badge {
+  background: rgba(251, 250, 246, 0.92);
+  border: 1px solid var(--border); border-radius: 6px;
+  padding: 5px 9px; font-size: 11px; color: var(--ink-2);
+  box-shadow: 0 2px 6px rgba(27,36,44,0.06);
+  max-width: 290px;
+}
+.map-badge strong { color: var(--ink); }
+.map-controls {
+  position: absolute; top: 10px; right: 10px;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.map-controls button {
+  width: 28px; height: 28px; border-radius: 5px;
+  background: rgba(251, 250, 246, 0.95); border: 1px solid var(--border);
+  color: var(--ink); font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.map-controls button:hover { background: #fff; border-color: var(--border-strong); }
+
+.legend-box {
+  position: absolute; bottom: 12px; left: 10px;
+  background: rgba(251, 250, 246, 0.94);
+  border: 1px solid var(--border); border-radius: 6px;
+  padding: 6px 10px; font-size: 10.5px; color: var(--ink-2);
+  min-width: 195px;
+}
+.legend-bar {
+  height: 9px; border-radius: 3px; margin: 4px 0 3px;
+  border: 1px solid rgba(27,36,44,0.12);
+}
+.legend-ticks {
+  display: flex; justify-content: space-between;
+  font-family: var(--mono); font-size: 10px; color: var(--ink);
+}
+.legend-note {
+  margin-top: 3px; font-size: 9.5px; color: var(--muted);
+  display: flex; gap: 10px; align-items: center;
+}
+.dot-camels { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--teal); margin-right: 3px; }
+.dot-dem { display: inline-block; width: 7px; height: 7px; border-radius: 50%; border: 1.5px dashed #6b5e4c; margin-right: 3px; }
+
+#tooltip {
+  position: absolute; pointer-events: none; display: none;
+  background: rgba(27, 36, 44, 0.95); color: #f6f4ef;
+  padding: 6px 9px; border-radius: 5px; font-size: 11px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.2); max-width: 250px; z-index: 20;
+}
+#tooltip .tt-name { font-weight: 600; font-size: 11.5px; }
+#tooltip .tt-meta { color: #a9b7c2; font-size: 10px; margin-bottom: 2px; }
+#tooltip .tt-val { font-family: var(--mono); font-size: 11px; }
+
+#loadingBar {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  background: rgba(27, 36, 44, 0.9); color: #f6f4ef;
+  padding: 10px 18px; border-radius: 8px; font-size: 12px; display: none; z-index: 30;
+}
+
+/* Right panel */
+aside.panel {
+  background: var(--surface); border-left: 1px solid var(--border);
+  overflow-y: auto; padding: 12px 14px;
+  display: flex; flex-direction: column; gap: 12px;
+}
+.card {
+  background: #fffefa; border: 1px solid var(--border);
+  border-radius: 7px; padding: 10px 11px;
+}
+.card-hdr {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  margin-bottom: 6px;
+}
+.card-hdr h2 {
+  margin: 0; font-family: var(--serif); font-size: 15px; font-weight: 600; color: var(--ink);
+}
+.src-tag {
+  font-size: 9.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;
+  padding: 2px 6px; border-radius: 4px; white-space: nowrap;
+}
+.src-tag.camels { background: var(--teal-soft); color: var(--teal); }
+.src-tag.dem { background: var(--surface-alt); color: var(--ink-2); }
+.basin-sub { font-size: 11px; color: var(--muted); margin-bottom: 7px; }
+.metrics-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+}
+.mbox {
+  background: var(--surface-alt); border-radius: 5px; padding: 5px 6px;
+}
+.mbox .mk { font-size: 9.5px; color: var(--muted); text-transform: uppercase; }
+.mbox .mv { font-family: var(--mono); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.skill-row {
+  display: flex; gap: 6px; flex-wrap: wrap; margin-top: 7px; align-items: center;
+}
+.skill-pill {
+  font-family: var(--mono); font-size: 10.5px; padding: 2px 6px;
+  border-radius: 4px; background: var(--surface-alt); color: var(--ink);
+  border: 1px solid var(--border);
+}
+.skill-pill.good { background: #dcebe0; border-color: #9ec5a8; color: #265434; }
+.skill-pill.warn { background: #f2e8cf; border-color: #d6be86; color: #6e4e10; }
+.skill-pill.bad { background: var(--terracotta-soft); border-color: #dfb0a2; color: #7e2e1b; }
+
+.chart-head {
+  display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;
+}
+.chart-head h3 { margin: 0; font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-2); }
+.chart-legend { display: flex; gap: 8px; font-size: 10px; color: var(--muted); flex-wrap: wrap; }
+.chart-legend span { display: inline-flex; align-items: center; gap: 3px; }
+.sw { display: inline-block; width: 10px; height: 2.5px; }
+.sw.sim { background: var(--teal); }
+.sw.base { background: #8e98a1; border-top: 1px dashed #8e98a1; height: 0; }
+.sw.obs { background: var(--terracotta); }
+svg#hydroSvg { width: 100%; height: 185px; display: block; cursor: crosshair; }
+
+.toggle-row {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 11.5px; padding-bottom: 7px; margin-bottom: 7px;
+  border-bottom: 1px solid var(--border);
+}
+.slider-row { margin-bottom: 8px; }
+.slider-row:last-child { margin-bottom: 0; }
+.slider-lbl {
+  display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 2px;
+}
+.slider-lbl .sv { font-family: var(--mono); font-weight: 600; color: var(--teal); }
+input[type=range] {
+  width: 100%; accent-color: var(--teal); cursor: pointer; height: 16px; margin: 0;
+}
+.btn-row { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+button.small-btn {
+  background: var(--surface-alt); border: 1px solid var(--border-strong);
+  color: var(--ink); border-radius: 5px; padding: 3px 9px; font-size: 11px; cursor: pointer;
+}
+button.small-btn:hover { background: #e3ded1; }
+.attr-list {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px;
+  font-size: 10.5px; color: var(--ink-2);
+}
+.attr-list div { display: flex; justify-content: space-between; border-bottom: 1px dotted #e3ded3; padding: 2px 0; }
+.attr-list span.av { font-family: var(--mono); color: var(--ink); }
+.disclaimer-note {
+  font-size: 10px; color: var(--muted); line-height: 1.35;
+}
+
+/* Playback bar */
+footer.playbar {
+  background: var(--surface); border-top: 1px solid var(--border);
+  padding: 7px 16px; display: flex; align-items: center; gap: 12px;
+}
+button#playBtn {
+  background: var(--masthead); color: #f6f4ef; border: none;
+  border-radius: 5px; padding: 5px 13px; font-size: 12px; font-weight: 600;
+  cursor: pointer; min-width: 72px;
+}
+button#playBtn:hover { background: #2c3a46; }
+select#speedSel {
+  background: var(--surface-alt); border: 1px solid var(--border);
+  border-radius: 5px; padding: 4px 6px; font-family: var(--mono); font-size: 11.5px;
+}
+.date-readout {
+  font-family: var(--mono); font-size: 12.5px; font-weight: 600;
+  min-width: 104px; color: var(--ink); font-variant-numeric: tabular-nums;
+}
+.scrub-wrap {
+  position: relative; flex: 1; display: flex; flex-direction: column;
+}
+.jjas-band {
+  position: absolute; top: 7px; height: 6px; border-radius: 3px;
+  background: rgba(26, 107, 109, 0.28); pointer-events: none;
+  left: 41.4%; width: 33.4%;
+}
+input#dayScrub { width: 100%; position: relative; z-index: 2; background: transparent; }
+.scrub-months {
+  display: flex; justify-content: space-between;
+  font-size: 9.5px; color: var(--muted); margin-top: 1px; padding: 0 2px;
+}
+.run-stat {
+  font-family: var(--mono); font-size: 10.5px; color: var(--muted); min-width: 90px; text-align: right;
+}
+
+/* Modal */
+.modal-bg {
+  position: fixed; inset: 0; background: rgba(27,36,44,0.52);
+  display: none; align-items: center; justify-content: center; z-index: 100; padding: 20px;
+}
+.modal-bg.open { display: flex; }
+.modal {
+  background: var(--surface); border: 1px solid var(--border-strong);
+  border-radius: 9px; max-width: 680px; width: 100%; max-height: 85vh;
+  overflow-y: auto; padding: 18px 22px; box-shadow: 0 12px 40px rgba(0,0,0,0.25);
+}
+.modal h2 { font-family: var(--serif); margin: 0 0 8px; font-size: 19px; }
+.modal h3 { font-size: 12.5px; margin: 14px 0 4px; color: var(--teal); text-transform: uppercase; letter-spacing: 0.04em; }
+.modal p, .modal li { font-size: 12px; color: var(--ink-2); line-height: 1.5; }
+.modal table { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-top: 6px; }
+.modal th, .modal td { text-align: left; padding: 5px 7px; border-bottom: 1px solid var(--border); }
+.modal th { background: var(--surface-alt); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; }
+
+@media (max-width: 960px) {
+  .main { grid-template-columns: 1fr; grid-template-rows: 52vh 1fr; }
+  aside.panel { border-left: none; border-top: 1px solid var(--border); }
+}
+</style>
+
+<div class="app" id="app">
+  <header class="top">
+    <div class="brand">
+      <h1>IndiaWaterSim</h1>
+      <span class="sub">Hybrid All-India Daily Basin Model</span>
+    </div>
+    <div class="ctrl-group">
+      <label for="yearSel">Year</label>
+      <select id="yearSel"></select>
+    </div>
+    <div class="presets" id="presets"></div>
+    <button class="ghost-btn" id="aboutBtn">Data &amp; Limitations</button>
+  </header>
+
+  <div class="toolbar">
+    <div class="layers" id="layerBtns">
+      <span class="lbl">Layer</span>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><span class="k">All-India Outflow</span><span class="v accent" id="kpiOut">—</span></div>
+      <div class="kpi"><span class="k">Mean Soil Moisture</span><span class="v" id="kpiSM">—</span></div>
+      <div class="kpi"><span class="k">Reservoir Fill</span><span class="v" id="kpiRes">—</span></div>
+      <div class="kpi"><span class="k">Snowpack Mean</span><span class="v" id="kpiSnow">—</span></div>
+      <div class="kpi"><span class="k">Median Val KGE</span><span class="v" id="kpiKGE">—</span></div>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="map-wrap" id="mapWrap">
+      <canvas id="mapCanvas"></canvas>
+      <div class="map-overlay-tl">
+        <div class="map-badge" id="networkBadge">Loading basin network…</div>
+      </div>
+      <div class="map-controls">
+        <button id="zoomInBtn" title="Zoom in">+</button>
+        <button id="zoomOutBtn" title="Zoom out">−</button>
+        <button id="resetViewBtn" title="Reset view">⌖</button>
+      </div>
+      <div class="legend-box">
+        <div id="legendTitle" style="font-weight:600;color:var(--ink);">Discharge (m³/s)</div>
+        <div class="legend-bar" id="legendBar"></div>
+        <div class="legend-ticks" id="legendTicks"></div>
+        <div class="legend-note">
+          <span><i class="dot-camels"></i>CAMELS-IND gauge</span>
+          <span><i class="dot-dem"></i>DEM prior</span>
+        </div>
+      </div>
+      <div id="tooltip"></div>
+      <div id="loadingBar">Loading forcing &amp; running HBV…</div>
+    </div>
+
+    <aside class="panel">
+      <div class="card" id="basinCard">
+        <div class="card-hdr">
+          <h2 id="bName">Select a basin</h2>
+          <span class="src-tag camels" id="bTag">—</span>
+        </div>
+        <div class="basin-sub" id="bSub">Click any sub-basin on the map to inspect daily hydrograph, attributes, and reservoir state.</div>
+        <div class="metrics-grid">
+          <div class="mbox"><div class="mk">Discharge</div><div class="mv" id="mQ">—</div></div>
+          <div class="mbox"><div class="mk">Rain Today</div><div class="mv" id="mRain">—</div></div>
+          <div class="mbox"><div class="mk">Soil Moist</div><div class="mv" id="mSM">—</div></div>
+          <div class="mbox"><div class="mk">Groundwater</div><div class="mv" id="mGW">—</div></div>
+          <div class="mbox"><div class="mk">Res. Fill</div><div class="mv" id="mRes">—</div></div>
+          <div class="mbox"><div class="mk">Snowpack</div><div class="mv" id="mSnow">—</div></div>
+        </div>
+        <div class="skill-row" id="skillRow"></div>
+      </div>
+
+      <div class="card">
+        <div class="chart-head">
+          <h3>Daily Hydrograph &amp; Rainfall</h3>
+          <div class="chart-legend">
+            <span><i class="sw sim"></i>Sim</span>
+            <span><i class="sw base"></i>Base</span>
+            <span><i class="sw obs"></i>CWC Obs</span>
+          </div>
+        </div>
+        <svg id="hydroSvg" viewBox="0 0 360 185" preserveAspectRatio="none"></svg>
+        <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:2px;">
+          <span id="chartSubL">Peak Q: —</span>
+          <span id="chartSubR">Obs available 1980–2020 (CAMELS-IND)</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hdr" style="margin-bottom:6px;">
+          <h3 style="margin:0;font-size:11.5px;text-transform:uppercase;letter-spacing:0.04em;color:var(--ink-2);">What-If Scenario Levers</h3>
+          <span id="scBadge" style="font-size:10px;color:var(--muted);">Baseline</span>
+        </div>
+        <div class="toggle-row">
+          <label for="calToggle"><strong>Calibrated HBV parameters</strong> (CAMELS-IND)</label>
+          <input type="checkbox" id="calToggle" checked>
+        </div>
+        <div class="slider-row">
+          <div class="slider-lbl"><span>Rain Multiplier</span><span class="sv" id="vRain">1.00×</span></div>
+          <input type="range" id="sRain" min="0.5" max="1.6" step="0.05" value="1">
+        </div>
+        <div class="slider-row">
+          <div class="slider-lbl"><span>Monsoon Onset Shift</span><span class="sv" id="vShift">0 d</span></div>
+          <input type="range" id="sShift" min="-30" max="45" step="5" value="0">
+        </div>
+        <div class="slider-row">
+          <div class="slider-lbl"><span>Additional Urbanisation</span><span class="sv" id="vUrban">+0%</span></div>
+          <input type="range" id="sUrban" min="0" max="0.5" step="0.02" value="0">
+        </div>
+        <div class="slider-row">
+          <div class="slider-lbl"><span>Dam Hold / Release Shift</span><span class="sv" id="vDam">0.00</span></div>
+          <input type="range" id="sDam" min="-0.6" max="0.6" step="0.05" value="0">
+        </div>
+        <div class="slider-row">
+          <div class="slider-lbl"><span>Groundwater Pumping</span><span class="sv" id="vPump">0.0 mm/d</span></div>
+          <input type="range" id="sPump" min="0" max="3.0" step="0.1" value="0">
+        </div>
+        <div class="btn-row">
+          <button class="small-btn" id="resetScBtn">Reset Levers</button>
+          <button class="small-btn" id="jumpPeakBtn">Jump to Peak Day</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hdr" style="margin-bottom:5px;">
+          <h3 style="margin:0;font-size:11.5px;text-transform:uppercase;letter-spacing:0.04em;color:var(--ink-2);">Basin Attributes</h3>
+          <span id="attrRoute" style="font-size:10px;color:var(--muted);"></span>
+        </div>
+        <div class="attr-list" id="attrList"></div>
+      </div>
+
+      <div class="disclaimer-note">
+        Research &amp; educational simulator only — <strong>not</strong> an operational flood-warning or engineering-design system. Always follow official CWC / IMD / NDMA advisories.
+      </div>
+    </aside>
+  </div>
+
+  <footer class="playbar">
+    <button id="playBtn">▶ Play</button>
+    <select id="speedSel" title="Playback speed">
+      <option value="1">1× (1 d/fr)</option>
+      <option value="4" selected>4× (4 d/fr)</option>
+      <option value="12">12× (12 d/fr)</option>
+    </select>
+    <span class="date-readout" id="dateReadout">2019-08-08</span>
+    <div class="scrub-wrap">
+      <div class="jjas-band" title="Southwest Monsoon (JJAS)"></div>
+      <input type="range" id="dayScrub" min="0" max="364" step="1" value="219">
+      <div class="scrub-months">
+        <span>Jan</span><span>Feb</span><span>Mar</span><span>Apr</span><span>May</span><span>Jun</span>
+        <span>Jul</span><span>Aug</span><span>Sep</span><span>Oct</span><span>Nov</span><span>Dec</span>
+      </div>
+    </div>
+    <span class="run-stat" id="runStat">—</span>
+  </footer>
+</div>
+
+<div class="modal-bg" id="aboutModal">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <h2>Data Provenance, Calibration &amp; Limitations</h2>
+      <button class="small-btn" id="closeModalBtn">Close</button>
+    </div>
+    <p><strong>IndiaWaterSim</strong> runs a daily HBV-light water balance, exact linear-reservoir reach routing, and rule-curve reservoir storage entirely in your browser (Web Worker). Built exclusively from local open-data assets to bypass HydroSHEDS Cloudflare 403 blocks.</p>
+    <table>
+      <tr><th>Component</th><th>Source &amp; Status</th></tr>
+      <tr><td>Peninsular sub-basins (242)</td><td><strong>Real topology &amp; gauges:</strong> CAMELS-IND v2.2 (CC BY 4.0) nested via gauge-in-polygon routing with incremental areas &amp; reservoir storage.</td></tr>
+      <tr><td>Northern / Himalayan / Ungauged</td><td><strong>Derived DEM topology:</strong> Priority-Flood D8 delineation on local Copernicus GLO-90 4 km grid (<code>IndiaGeoHarness</code>); regional lithology/soil priors &amp; curated major reservoirs (Bhakra, Tehri, Pong, Rihand, etc.).</td></tr>
+      <tr><td>Rainfall &amp; Temperature</td><td><strong>Real gauge grids:</strong> IMD Pune 0.25° daily rain (1951–2025) and 1° daily Tmax/Tmin with −6.5 °C/km elevation lapse-rate correction for Himalayan snowpack.</td></tr>
+      <tr><td>Observed Streamflow</td><td><strong>Real CWC records:</strong> CAMELS-IND daily discharge (1980–2020, m³/s) overlaid directly on Peninsular hydrographs.</td></tr>
+      <tr><td>HBV Parameters</td><td>Attribute-derived priors + optional upstream-first KGE calibration (2001–2014 fit, 2015–2020 held-out validation). Reverts to prior if validation degrades.</td></tr>
+    </table>
+    <h3>Key Limitations</h3>
+    <ul>
+      <li>IMD rain/temperature grids cover India only; transboundary headwaters (Tibet, Nepal, Bhutan, Pakistan) are not yet filled with CHIRPS/ERA5.</li>
+      <li>Reservoir operations use a generic monsoon rule curve (low end of May, full mid-October), not real dam release schedules or irrigation canal diversions.</li>
+      <li>Groundwater pumping is a uniform scenario lever rather than real CGWB district extraction.</li>
+      <li>Not calibrated on Northern DEM sub-basins (no CWC observed time series in CAMELS-IND north of 24.4°N).</li>
+      <li><strong>Public showcase edition:</strong> bundles 5 preset years (2023, 2019, 2018, 2015, 1972) plus prior-year warmups and 2015/2018/2019 CWC overlays to stay lightweight on GitHub Pages. Rebuild all 75 years (1951–2025) locally using <code>src_build/</code>.</li>
+    </ul>
+  </div>
+</div>
