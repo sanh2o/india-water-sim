@@ -496,6 +496,8 @@ input#dayScrub { width: 100%; position: relative; z-index: 2; background: transp
       <li>IMD rain/temperature grids cover India only; transboundary headwaters (Tibet, Nepal, Bhutan, Pakistan) are not yet filled with CHIRPS/ERA5.</li>
       <li>Reservoir operations use a generic monsoon rule curve (low end of May, full mid-October), not real dam release schedules or irrigation canal diversions.</li>
       <li>Groundwater pumping is a uniform scenario lever rather than real CGWB district extraction.</li>
+      <li><strong>Rainfall fault, 2011 and 2012:</strong> the IMD grid is wrong over Karnataka in these two years. At 211 rain gauges in the Cauvery basin it shows 33% more monsoon rain than was measured in 2012; in most years it shows less. Both years were used to calibrate the model. Leaving them out changed typical Karnataka monsoon flows by about 3%, so the calibration was kept. Other states were not checked.</li>
+      <li><strong>Weak in the Cauvery:</strong> in the 2015–2020 test, simulated flow in the typical Cauvery sub-basin matches the gauges worse than always guessing the average flow would (median KGE −0.48). Do not use it to judge Cauvery flows. The <a href="https://sanh2o.github.io/india-water-sim/cauvery/">Cauvery drought-sharing study</a> uses measured flows and dam records instead.</li>
       <li>Not calibrated on Northern DEM sub-basins (no CWC observed time series in CAMELS-IND north of 24.4°N).</li>
       <li><strong>Public showcase edition:</strong> bundles 5 preset years (2023, 2019, 2018, 2015, 1972) plus prior-year warmups and 2015/2018/2019 CWC overlays to stay lightweight on GitHub Pages. Rebuild all 75 years (1951–2025) locally using <code>src_build/</code>.</li>
     </ul>

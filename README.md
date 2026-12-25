@@ -24,6 +24,8 @@ To keep downloads lightweight on GitHub Pages, this public edition bundles the *
 - Research and educational tool only — **not** an operational flood-warning or engineering-design system.
 - IMD grids cover India only; transboundary headwaters (Tibet, Nepal, Bhutan, Pakistan) are not filled with CHIRPS/ERA5.
 - Reservoirs follow a stylized monsoon rule curve rather than actual release schedules or irrigation diversions.
+- **Rainfall fault, 2011 and 2012:** the IMD grid (and CAMELS-IND, built from it) is wrong over Karnataka in these years: 33% above 211 Cauvery rain gauges in the 2012 monsoon, when it usually reads below them. Both years are in the calibration window; leaving them out changed typical Karnataka monsoon flows by about 3%, so the calibration was kept. Other states were not checked.
+- **Weak in the Cauvery:** median 2015–2020 validation KGE is `-0.48` over 21 sub-basins, worse than always guessing the average flow (about `-0.41`).
 - Northern DEM sub-basins are uncalibrated (no CWC gauge series in CAMELS-IND north of 24.4°N).
 
 ## Local Checks & Rebuild
