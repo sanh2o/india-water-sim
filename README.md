@@ -3,6 +3,7 @@
 An interactive, browser-local daily hydrology simulator covering **511 Indian sub-basins** (`3,466,285 km²`, `328.5 km³` lumped reservoir storage, `175` outlets) using an HBV-light water balance, exact linear-reservoir reach routing, and monsoon rule-curve reservoirs running inside a Web Worker.
 
 - **Live Simulator (GitHub Pages):** https://sanh2o.github.io/india-water-sim/
+- **Study, Cauvery drought sharing:** [same water, two verdicts](https://sanh2o.github.io/india-water-sim/cauvery/) and [what a January check does](https://sanh2o.github.io/india-water-sim/cauvery/timing.html). Data: National Water Data Portal (Karnataka dams, CWC gauges) and CAMELS-IND v2.2.
 
 ## Showcase Edition Scope
 
