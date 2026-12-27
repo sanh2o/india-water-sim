@@ -1,5 +1,7 @@
 # IndiaWaterSim — Hybrid All-India Daily Basin Simulator
 
+> **Sources:** IMD, CAMELS-IND (CWC gauges), Copernicus DEM. **Limits:** flows are modelled, weak on dammed rivers such as the Cauvery, and unchecked in the north, where snow is far too low; not for flood warning or engineering. Follow official CWC / IMD / NDMA advisories.
+
 An interactive, browser-local daily hydrology simulator covering **511 Indian sub-basins** (`3,466,285 km²`, `328.5 km³` lumped reservoir storage, `175` outlets) using an HBV-light water balance, exact linear-reservoir reach routing, and monsoon rule-curve reservoirs running inside a Web Worker.
 
 - **Live Simulator (GitHub Pages):** https://sanh2o.github.io/india-water-sim/

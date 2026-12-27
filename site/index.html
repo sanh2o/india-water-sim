@@ -257,7 +257,7 @@ button.small-btn:hover { background: #e3ded1; }
 .attr-list div { display: flex; justify-content: space-between; border-bottom: 1px dotted #e3ded3; padding: 2px 0; }
 .attr-list span.av { font-family: var(--mono); color: var(--ink); }
 .disclaimer-note {
-  font-size: 10px; color: var(--muted); line-height: 1.35;
+  flex: 1 1 100%; min-width: 0; max-width: calc(100vw - 32px); font-size: 11px; color: var(--muted); line-height: 1.35;
 }
 
 /* Playback bar */
@@ -346,6 +346,9 @@ input#dayScrub { width: 100%; position: relative; z-index: 2; background: transp
       <div class="kpi"><span class="k">Reservoir Fill</span><span class="v" id="kpiRes">—</span></div>
       <div class="kpi"><span class="k">Snowpack Mean</span><span class="v" id="kpiSnow">—</span></div>
       <div class="kpi"><span class="k">Median Val KGE</span><span class="v" id="kpiKGE">—</span></div>
+    </div>
+    <div class="disclaimer-note">
+      <strong>Sources:</strong> IMD, CAMELS-IND (CWC gauges), Copernicus DEM. <strong>Limits:</strong> flows are modelled, weak on dammed rivers such as the Cauvery, and unchecked in the north, where snow is far too low; not for flood warning or engineering. Follow official CWC / IMD / NDMA advisories.
     </div>
   </div>
 
@@ -448,10 +451,6 @@ input#dayScrub { width: 100%; position: relative; z-index: 2; background: transp
           <span id="attrRoute" style="font-size:10px;color:var(--muted);"></span>
         </div>
         <div class="attr-list" id="attrList"></div>
-      </div>
-
-      <div class="disclaimer-note">
-        Research &amp; educational simulator only — <strong>not</strong> an operational flood-warning or engineering-design system. Always follow official CWC / IMD / NDMA advisories.
       </div>
     </aside>
   </div>
